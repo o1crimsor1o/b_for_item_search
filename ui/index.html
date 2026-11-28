@@ -18,6 +18,7 @@
     <div class="folder">
       <span id="folder-path" class="folder-path">No folder chosen</span>
       <div class="folder-actions">
+        <button id="open-help" class="btn" type="button"><kbd>F1)</kbd> Help</button>
         <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O)</kbd> Choose folder</button>
         <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5)</kbd> Refresh</button>
       </div>
@@ -73,5 +74,60 @@
       </div>
     </section>
   </main>
+
+  <dialog id="help" class="help" aria-labelledby="help-title">
+    <div class="panel-head">
+      <h2 id="help-title">Help</h2>
+      <button id="close-help" class="btn" type="button"><kbd>Esc)</kbd> Close</button>
+    </div>
+    <div class="help-body">
+      <section>
+        <h3>Getting your dumps</h3>
+        <ol>
+          <li>In game, open your stash box and run Invent-O-Matic's item extractor. It writes the character's
+            inventory and stash as JSON into a file ending in <code>.ini</code>.</li>
+          <li>Copy each character's file into one folder under its own name, for example <code>Main.ini</code> and
+            <code>Mule.ini</code>. Files ending in <code>.json</code> are read too.</li>
+          <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
+          <li>After a new dump, overwrite that character's file and press <b>Refresh</b>.</li>
+        </ol>
+        <p>If a character appears in more than one file, the most recently saved file wins. Files that can't be read
+          are skipped and listed in a warning.</p>
+      </section>
+
+      <section>
+        <h3>The table</h3>
+        <dl>
+          <dt>Search</dt><dd>Matches item names and legendary effects.</dd>
+          <dt>Both / Inventory / Stash</dt><dd>Chooses which counts are shown and totalled.</dd>
+          <dt>Held by 2+ characters</dt><dd>Hides items only one character has.</dd>
+          <dt>Column headers</dt><dd>Click to sort; click again to reverse.</dd>
+          <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h3>Keys</h3>
+        <dl class="keys">
+          <dt><kbd>F1</kbd></dt><dd>Show this help</dd>
+          <dt><kbd>F5</kbd></dt><dd>Read the folder again</dd>
+          <dt><kbd>Ctrl+O</kbd></dt><dd>Choose the folder</dd>
+          <dt><kbd>/</kbd> <kbd>Ctrl+F</kbd></dt><dd>Jump to search</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Clear the search, or close this help</dd>
+        </dl>
+      </section>
+
+      <section>
+        <h3>What it can touch</h3>
+        <p>Item Search only reads <code>.json</code> and <code>.ini</code> files directly inside the folder you choose.
+          It doesn't open subfolders or follow links, and it never connects to the internet. The only file it writes is
+          the setting that remembers your folder:</p>
+        <ul>
+          <li>Windows: <code>%APPDATA%\io.github.o1crimsor1o.inventoryviewer\settings.json</code></li>
+          <li>Linux: <code>~/.config/io.github.o1crimsor1o.inventoryviewer/settings.json</code></li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
 </body>
 </html>

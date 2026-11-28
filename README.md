@@ -30,8 +30,28 @@
 
 ## Install
 
-Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows). There are no prebuilt downloads, so you
-build the installer once on your Windows PC:
+There are no prebuilt downloads: build it from this repo. You need Rust and the Tauri CLI
+(`cargo install tauri-cli --version "~2.13" --locked`). See [Building from source](#building-from-source) for details.
+
+### Linux
+
+You also need WebKitGTK 4.1. Build as your normal user, then install:
+
+```bash
+make                  # build
+sudo make install     # /usr/local/bin/inventory-viewer and its man page
+man inventory-viewer
+```
+
+`PREFIX` changes where it goes, for example `make install PREFIX=$HOME/.local` (no sudo needed). `sudo make uninstall`
+removes it again. `sudo make install` won't build anything: if the build is out of date, it tells you to run `make`
+first, so cargo never runs as root.
+
+### Windows
+
+Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows). From Linux, run `make win`
+([setup below](#building-the-windows-installer-on-linux)) and copy the setup `.exe` it prints to your Windows PC. Or
+build the installer on the Windows PC itself:
 
 1. Install [Rust](https://rustup.rs) with the default MSVC toolchain (the installer offers the Visual Studio C++ Build
    Tools if they're missing).
@@ -52,11 +72,8 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
    plugins. On Arch, the AUR `nsis` package builds amd64 only by default. In its PKGBUILD, set `TARGET_ARCH=x86` and
    `ZLIB_W32=/usr/i686-w64-mingw32/` (this needs `mingw-w64-gcc` and `mingw-w64-zlib`), then rebuild it with
    `makepkg -sif`.
-4. Build:
-   ```bash
-   cd src-tauri
-   cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
-   ```
+4. Build with `make win`. It checks for everything above first, then runs
+   `cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`.
    On the first run, `cargo-xwin` downloads Microsoft's Windows SDK and C runtime, and accepts their license for you.
    The setup ends up in `target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
 
@@ -71,10 +88,11 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 | Key | Does |
 |---|---|
+| <kbd>F1</kbd> | Help, the in-app version of the man page |
 | <kbd>F5</kbd> | Refresh: read the folder again |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Choose folder |
 | <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | Jump to search |
-| <kbd>Esc</kbd> | Clear the search |
+| <kbd>Esc</kbd> | Clear the search, or close help |
 
 > [!TIP]
 > Each character's dump only needs its own file name in the folder. When a character appears in more than one file,
@@ -106,18 +124,22 @@ cargo install tauri-cli --version "~2.13" --locked
 On Linux, WebKitGTK 4.1 is required as well. There's no Node toolchain: the UI in `ui/` is plain HTML, CSS and
 JavaScript.
 
-```bash
-cd src-tauri
-cargo tauri dev     # run the app
-cargo test          # unit tests
-cargo tauri build   # installers in target/release/bundle/
-```
+| Command | Does |
+|---|---|
+| `make` | Build the Linux binary (`src-tauri/target/release/inventory-viewer`) |
+| `sudo make install` / `sudo make uninstall` | Install or remove the binary and man page under `PREFIX` (default `/usr/local`) |
+| `make win` | Build the Windows setup `.exe` |
+| `make test` | Unit tests |
+| `make lint` | `cargo fmt --check` and clippy with warnings as errors |
+| `make clean` | Delete build output |
 
-To smoke-test against your own dumps, put them in `dumps/` at the repo root (git-ignored) and run
+To run it while working on it, use `cd src-tauri && cargo tauri dev`. Use `cargo tauri build` rather than a plain
+`cargo build` for a real binary: it embeds the UI and enables the release-only protections such as the CSP.
+
+To smoke-test against your own dumps, put them in `dumps/` at the repo root (git-ignored), then from `src-tauri` run
 `cargo test -- --ignored --nocapture real_dumps`.
 
-There's no CI. Before opening a pull request, run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-`cargo test` locally.
+There's no CI. Before opening a pull request, run `make lint test`.
 
 ## Project layout
 
@@ -126,7 +148,9 @@ There's no CI. Before opening a pull request, run `cargo fmt --check`, `cargo cl
 | `src-tauri/src/inventory/` | Reading dumps and building the comparison. Plain Rust with no Tauri parts, and its unit tests. |
 | `src-tauri/src/commands.rs` | The three commands the window can call |
 | `src-tauri/capabilities/main.json` | The permissions the window gets (only those three commands) |
-| `ui/` | The window: `index.html`, `app.js`, `style.css` and brand art |
+| `ui/` | The window: `index.html` (including the F1 help), `app.js`, `style.css` and brand art |
+| `docs/inventory-viewer.1` | The man page |
+| `Makefile` | Build, install and Windows targets |
 
 ---
 

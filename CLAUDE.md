@@ -11,7 +11,20 @@ each character is all that counts. Branding matches the sibling app `b_for_brahm
 
 ## Commands
 
-All Rust commands run from `src-tauri/`.
+From the repo root, the `Makefile` wraps the common commands:
+
+```bash
+make                     # Linux release binary (cargo tauri build --no-bundle)
+sudo make install        # binary + docs/inventory-viewer.1 under PREFIX (default /usr/local); never builds
+make win                 # Windows setup .exe via cargo-xwin (checks prerequisites first)
+make test / make lint    # cargo test / fmt --check + clippy -D warnings
+```
+
+Release binaries come from `cargo tauri build`, never plain `cargo build`. Plain `cargo build` produces a dev-mode binary without the embedded UI or the CSP.
+
+`install` refuses to run when the build is out of date (`make -q build`), so cargo never runs as root. When you change user-visible behaviour, update all three places that describe it: `docs/inventory-viewer.1` (the man page), the F1 help `<dialog>` in `ui/index.html` (the Windows equivalent), and the README.
+
+The raw commands run from `src-tauri/`:
 
 ```bash
 cargo tauri dev --no-watch                       # run the app (Linux: WebKitGTK 4.1)
