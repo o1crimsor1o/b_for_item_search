@@ -43,6 +43,9 @@ const el = {
   table: document.getElementById("items"),
   head: document.getElementById("items-head"),
   body: document.getElementById("items-body"),
+  help: document.getElementById("help"),
+  openHelp: document.getElementById("open-help"),
+  closeHelp: document.getElementById("close-help"),
 };
 
 function make(tag, className, text) {
@@ -317,8 +320,23 @@ for (const button of el.locationButtons) {
 el.choose.addEventListener("click", chooseFolder);
 el.refresh.addEventListener("click", load);
 
+function showHelp() {
+  if (!el.help.open) el.help.showModal();
+}
+
+el.openHelp.addEventListener("click", showHelp);
+el.closeHelp.addEventListener("click", () => el.help.close());
+el.help.addEventListener("click", (event) => {
+  if (event.target === el.help) el.help.close();
+});
+
 document.addEventListener("keydown", (event) => {
-  if (event.key === "F5" || (event.ctrlKey && event.key.toLowerCase() === "r")) {
+  if (event.key === "F1") {
+    event.preventDefault();
+    showHelp();
+  } else if (el.help.open) {
+    return;
+  } else if (event.key === "F5" || (event.ctrlKey && event.key.toLowerCase() === "r")) {
     event.preventDefault();
     load();
   } else if (event.ctrlKey && event.key.toLowerCase() === "o") {

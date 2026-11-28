@@ -1,0 +1,104 @@
+.TH INVENTORY-VIEWER 1 2026-11-28 "inventory-viewer 0.1.0" "B for Brahmin"
+.SH NAME
+inventory-viewer \- B for Brahmin Item Search: compare Fallout\~76 inventories across characters
+.SH SYNOPSIS
+.B inventory-viewer
+.SH DESCRIPTION
+.B inventory-viewer
+reads a folder of Invent-O-Matic-Stash dumps and shows every item's count per character,
+in inventory and in stash, in one table.
+It shows what each character holds now and keeps no history.
+.PP
+The program takes no options.
+Everything is done in its window.
+.SH USAGE
+.IP 1. 4
+In game, open your stash box and run Invent-O-Matic's item extractor.
+It writes the character's inventory and stash as JSON into a file ending in
+.IR .ini .
+.IP 2. 4
+Copy each character's file into one folder under its own name, for example
+.I Main.ini
+and
+.IR Mule.ini .
+Files ending in
+.I .json
+are read too.
+.IP 3. 4
+Press
+.B Choose folder
+and pick that folder.
+It is remembered for next time.
+.IP 4. 4
+After a new dump, overwrite that character's file and press
+.BR Refresh .
+.PP
+If a character appears in more than one file, the most recently modified file wins.
+Files that cannot be read are skipped and listed in a warning.
+.SH WINDOW
+.TP
+.B Search
+Matches item names and legendary effects.
+.TP
+.B Type
+Shows only one item type, such as Weapon, Apparel or Aid.
+.TP
+.BR Both ", " Inventory ", " Stash
+Chooses which counts are shown and totalled.
+.TP
+.B Held by 2+ characters
+Hides items only one character has.
+.TP
+.B Legendary only
+Hides everything that is not legendary.
+.TP
+.I Column headers
+Click one to sort by it, and click again to reverse the order.
+.PP
+Different rolls of the same legendary item are listed on separate rows, with stars, level and effects.
+.SH KEYS
+.TP
+.B F1
+Show help.
+.TP
+.B F5
+Read the folder again.
+.TP
+.B Ctrl+O
+Choose the folder.
+.TP
+.BR / ", " Ctrl+F
+Jump to the search box.
+.TP
+.B Esc
+Clear the search, or close help.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/io.github.o1crimsor1o.inventoryviewer/settings.json
+The remembered folder (normally under
+.IR ~/.config ).
+This is the only file the program writes.
+.SH SECURITY
+The program only reads the folder you choose:
+.IP \(bu 2
+It reads only
+.I .json
+and
+.I .ini
+files directly inside that folder.
+It does not look in subfolders or follow symbolic links, and it skips files over 32\~MB and anything past the 100 newest.
+.IP \(bu 2
+The folder is picked in a native dialog handled by the program itself.
+The window's web page cannot name a path.
+.IP \(bu 2
+The window may call only the program's own three commands.
+It has no access to files, the shell or the network.
+.IP \(bu 2
+Item names and effects are shown as plain text and never interpreted as markup.
+.IP \(bu 2
+No updater, no telemetry and no network requests.
+.SH SEE ALSO
+Invent-O-Matic-Stash: <https://github.com/MsZelia/Invent-O-Matic-Stash>
+.SH NOTES
+Part of the B for Brahmin family of Fallout\~76 tools.
+Not affiliated with Bethesda.
