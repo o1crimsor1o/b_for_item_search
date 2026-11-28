@@ -20,7 +20,7 @@ cargo test legendary                             # a single test by name filter
 cargo test -- --ignored --nocapture real_dumps   # smoke test against real dumps in ../dumps (git-ignored)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo tauri build                                # installers; Windows ones come from .github/workflows/build-windows.yml
+cargo tauri build                                # installers in target/release/bundle/ (Windows ones must be built on Windows)
 ```
 
 No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui`). The CLI comes from
@@ -60,3 +60,6 @@ No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui
 ## Workflow
 
 Work on `development`. Changes reach `main` only through PRs.
+
+There's no CI, on purpose. The repo is private, and GitHub Actions minutes cost the owner money. Don't add GitHub
+Actions workflows or any other paid service. Run fmt, clippy and the tests locally before opening a PR.

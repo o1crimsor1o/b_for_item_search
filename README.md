@@ -30,13 +30,16 @@
 
 ## Install
 
-Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows).
+Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows). There are no prebuilt downloads, so you
+build the installer once on your Windows PC:
 
-1. Open the latest **Windows build** run under the repo's [Actions](../../actions/workflows/build-windows.yml) tab.
-2. Download the `inventory-viewer-windows` artifact and unzip it.
-3. Run the `.exe` setup (or the `.msi` if you prefer).
+1. Install [Rust](https://rustup.rs) with the default MSVC toolchain (the installer offers the Visual Studio C++ Build
+   Tools if they're missing).
+2. Install the Tauri CLI: `cargo install tauri-cli --version "~2.13" --locked`
+3. In this repo's `src-tauri` folder, run `cargo tauri build`.
+4. Run the setup it creates: `target\release\bundle\nsis\*-setup.exe` (an `.msi` is under `bundle\msi\` too).
 
-The installers aren't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
+Your own build isn't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
 
 ## Using it
 
@@ -94,8 +97,8 @@ cargo tauri build   # installers in target/release/bundle/
 To smoke-test against your own dumps, put them in `dumps/` at the repo root (git-ignored) and run
 `cargo test -- --ignored --nocapture real_dumps`.
 
-Every push to `main` or `development` runs the **Windows build** workflow, which formats, lints, tests and builds the
-installers.
+There's no CI. Before opening a pull request, run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+`cargo test` locally.
 
 ## Project layout
 
