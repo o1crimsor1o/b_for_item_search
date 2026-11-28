@@ -10,7 +10,7 @@ pkgrel=1
 pkgdesc='B for Brahmin Item Search: compare Fallout 76 inventories across characters from Invent-O-Matic dumps'
 arch=('x86_64')
 url='https://github.com/o1crimsor1o/b_for_item_search'
-license=('LicenseRef-unknown')
+license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'gdk-pixbuf2' 'cairo' 'libsoup3' 'dbus' 'gcc-libs' 'glibc'
          'hicolor-icon-theme')
 makedepends=('git' 'cargo' 'cargo-tauri')
@@ -47,4 +47,5 @@ check() {
 package() {
   cd "$_repo"
   make install DESTDIR="$pkgdir" PREFIX=/usr
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

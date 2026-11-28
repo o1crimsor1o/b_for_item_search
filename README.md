@@ -169,6 +169,10 @@ There's no CI. Before opening a pull request, run `make lint test`.
 | `packaging/arch/PKGBUILD` | Arch package (builds `main` over SSH) |
 | `packaging/linux/` | The desktop menu entry |
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 Part of the **B for Brahmin** family of Fallout 76 tools, which shares its look with
