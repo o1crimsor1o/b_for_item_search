@@ -1,58 +1,116 @@
-<p align="center"><img src="ui/brand/emblem.png" alt="B for Brahmin emblem" width="96"></p>
+<p align="center"><img src="ui/brand/emblem.png" alt="B for Brahmin emblem: two brahmin heads in a pink ring on berry" width="96"></p>
 
 <h1 align="center">B for Brahmin Item Search</h1>
 
 <p align="center">
   <b>See what every Fallout 76 character is holding, side by side.</b><br>
-  Point it at a folder of <a href="https://github.com/MsZelia/Invent-O-Matic-Stash">Invent-O-Matic-Stash</a> dumps and it
-  shows each item's count per character, in inventory and stash.
+  Point it at a folder of <a href="https://github.com/MsZelia/Invent-O-Matic-Stash">Invent-O-Matic-Stash</a> dumps and
+  it shows each item's count per character, in inventory and stash.
 </p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#using-it">Using it</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#building-from-source">Building</a>
+</p>
+
+<p align="center"><img src="docs/screenshot.png" alt="Item Search: three characters as columns, items held by 2+ characters sorted by total, in pink on aubergine" width="92%"></p>
 
 ## What it does
 
 | | |
 |---|---|
-| **One table, every character** | A column per character, plus a total. Click a column header to sort by it. |
-| **Inventory, stash or both** | Switch between them, and every count and total follows. |
-| **Find things fast** | Search item names *and* legendary effects, filter by type, show only items held by 2+ characters or only legendaries. |
-| **Legendaries kept apart** | Different star rolls of the same weapon get their own rows, with the effects listed underneath. |
-| **Always current** | It reads the folder each time you press Refresh and keeps no history. The newest dump for each character wins. |
+| **One table, every character** | A column per character plus a total. Click any column header to sort by it. |
+| **Inventory, stash or both** | Switch between them, and every count and total updates. In Both mode, a cell shows the inventory/stash split when an item is in both places. |
+| **Find things fast** | Search item names *and* legendary effects (`explosive`, `ammo capacity`). Filter by type, show only items held by 2+ characters, or only legendaries. |
+| **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
+| **Always current** | It reads the folder every time you press Refresh and keeps no history. If a character has several dumps, the newest wins. |
+| **Tells you what it skipped** | Broken, oversized or unrecognised files are listed in a warning instead of being silently ignored. |
+
+## Install
+
+Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows). There are no prebuilt downloads, so you
+build the installer once on your Windows PC:
+
+1. Install [Rust](https://rustup.rs) with the default MSVC toolchain (the installer offers the Visual Studio C++ Build
+   Tools if they're missing).
+2. Install the Tauri CLI: `cargo install tauri-cli --version "~2.13" --locked`
+3. In this repo's `src-tauri` folder, run `cargo tauri build`.
+4. Run the setup it creates: `target\release\bundle\nsis\*-setup.exe` (an `.msi` is under `bundle\msi\` too).
+
+Your own build isn't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
 
 ## Using it
 
-1. In game, run Invent-O-Matic's extractor at your stash box. It writes a JSON dump (by default an `.ini` file such as
-   `itemsmod.ini`) for the character you're on.
-2. Copy that file into one folder, one file per character (for example `Main.ini`, `Mule.ini`). `.json` works too.
-3. Open Item Search, press **Choose folder** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) and pick that folder. It's remembered for next time.
-4. After a new dump, press **Refresh** (<kbd>F5</kbd>).
+1. **Dump each character.** In game, open your stash box and run Invent-O-Matic's item extractor. It writes the
+   character's inventory and stash as JSON, into a file ending in `.ini`.
+2. **Collect the dumps.** Copy each character's file into one folder and give each copy its own name, for example
+   `Main.ini` and `Mule.ini`. `.json` files work too.
+3. **Open the folder.** In Item Search, press **Choose folder** and pick that folder. It's remembered next time.
+4. **Refresh after a new dump.** Overwrite that character's file, then press **Refresh**.
 
-<kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> jumps to search; <kbd>Esc</kbd> clears it.
+| Key | Does |
+|---|---|
+| <kbd>F5</kbd> | Refresh: read the folder again |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Choose folder |
+| <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | Jump to search |
+| <kbd>Esc</kbd> | Clear the search |
+
+> [!TIP]
+> Each character's dump only needs its own file name in the folder. When a character appears in more than one file,
+> the most recently saved file wins, so an old copy left behind won't hide a newer one.
 
 ## Security
 
-The app reads one folder and nothing else:
+Item Search reads one folder and nothing else:
 
-- **Read-only, one folder.** Only `.json` and `.ini` files directly inside the folder you pick are read. It doesn't
-  go into subfolders or follow symlinks, and files over 32 MB or beyond the 100 newest are skipped. The only file it
+- **Read-only.** It reads only `.json` and `.ini` files that sit directly in the folder you picked. It doesn't look
+  in subfolders or follow symlinks, and it skips files over 32 MB and anything past the 100 newest. The only file it
   writes is its own setting that remembers the folder.
-- **The page can't pick paths.** The folder is chosen in a native dialog on the Rust side. The web UI never passes a
-  path, so it can only ask for "the folder you chose".
-- **Deny by default.** The UI is granted exactly three app commands. It has no access to the filesystem, shell, network,
-  HTTP or dialog plugins. A strict Content Security Policy blocks remote content, inline scripts and `eval`.
-- **Dump data is treated as untrusted.** Item names and effects are shown as plain text and never interpreted as HTML.
-- **Offline.** No updater, no telemetry, no network requests.
+- **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
+  web page never passes a path. It can only ask for "the folder you chose".
+- **Deny by default.** The page may call exactly three of the app's own commands. It has no access to the filesystem,
+  shell, network, HTTP or dialog plugins. A strict Content Security Policy blocks remote content, inline scripts and
+  `eval`.
+- **Dump data is untrusted.** Item names and effects are always shown as plain text, never interpreted as HTML.
+- **Offline.** No updater, no telemetry and no network requests: nothing is sent anywhere.
 
-## Building
+## Building from source
 
-You need Rust (stable) and the Tauri CLI: `cargo install tauri-cli --version "~2.13" --locked`. Linux builds also need
-WebKitGTK 4.1.
+You need stable Rust and the Tauri CLI:
+
+```bash
+cargo install tauri-cli --version "~2.13" --locked
+```
+
+On Linux, WebKitGTK 4.1 is required as well. There's no Node toolchain: the UI in `ui/` is plain HTML, CSS and
+JavaScript.
 
 ```bash
 cd src-tauri
-cargo tauri dev        # run it
-cargo test             # unit tests
-cargo tauri build      # installers in target/release/bundle/
+cargo tauri dev     # run the app
+cargo test          # unit tests
+cargo tauri build   # installers in target/release/bundle/
 ```
 
-Windows installers (NSIS `.exe` and `.msi`) are built by the **Windows build** GitHub Actions workflow on every push.
-Download them from the run's artifacts.
+To smoke-test against your own dumps, put them in `dumps/` at the repo root (git-ignored) and run
+`cargo test -- --ignored --nocapture real_dumps`.
+
+There's no CI. Before opening a pull request, run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+`cargo test` locally.
+
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `src-tauri/src/inventory/` | Reading dumps and building the comparison. Plain Rust with no Tauri parts, and its unit tests. |
+| `src-tauri/src/commands.rs` | The three commands the window can call |
+| `src-tauri/capabilities/main.json` | The permissions the window gets (only those three commands) |
+| `ui/` | The window: `index.html`, `app.js`, `style.css` and brand art |
+
+---
+
+Part of the **B for Brahmin** family of Fallout 76 tools, which shares its look with
+[B for Brahmin](https://github.com/o1crimsor1o/b_for_brahmin). Item data comes from
+[Invent-O-Matic-Stash](https://github.com/MsZelia/Invent-O-Matic-Stash) by MsZelia. Not affiliated with Bethesda.
