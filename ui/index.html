@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B for Brahmin Item Search</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="band">
+    <img class="emblem" src="brand/emblem.png" alt="" width="46" height="46">
+    <div class="brand">
+      <h1>B for Brahmin <span>Item Search</span></h1>
+      <p>What every character has right now, from your Invent-O-Matic dumps</p>
+    </div>
+    <img class="silhouette" src="brand/silhouette.png" alt="" width="120" height="70">
+    <div class="folder">
+      <span id="folder-path" class="folder-path">No folder chosen</span>
+      <div class="folder-actions">
+        <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O)</kbd> Choose folder</button>
+        <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5)</kbd> Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="toolbar" aria-label="Filters">
+      <label class="search">
+        <span class="visually-hidden">Search items</span>
+        <input id="search" type="search" placeholder="Search items and legendary effects" autocomplete="off" spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <label class="field">
+        <span>Type</span>
+        <select id="type-filter"><option value="">All types</option></select>
+      </label>
+      <div class="segmented" role="radiogroup" aria-label="Count items in">
+        <button type="button" role="radio" data-location="both" aria-checked="true">Both</button>
+        <button type="button" role="radio" data-location="inventory" aria-checked="false">Inventory</button>
+        <button type="button" role="radio" data-location="stash" aria-checked="false">Stash</button>
+      </div>
+      <label class="check">
+        <input id="shared-only" type="checkbox">
+        <span>Held by 2+ characters</span>
+      </label>
+      <label class="check">
+        <input id="legendary-only" type="checkbox">
+        <span>Legendary only</span>
+      </label>
+    </section>
+
+    <div id="warnings" class="warnings" role="status" hidden></div>
+
+    <section class="panel characters-panel" aria-labelledby="characters-title">
+      <div class="panel-head">
+        <h2 id="characters-title">Characters</h2>
+      </div>
+      <ul id="characters" class="characters"></ul>
+    </section>
+
+    <section class="panel items-panel" aria-labelledby="items-title">
+      <div class="panel-head">
+        <h2 id="items-title">Items</h2>
+        <span id="item-count" class="panel-meta"></span>
+      </div>
+      <div id="empty" class="empty"></div>
+      <div class="table-wrap">
+        <table id="items" hidden>
+          <thead><tr id="items-head"></tr></thead>
+          <tbody id="items-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+mod commands;
+pub mod inventory;
+mod settings;
+
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let folder = settings::load_folder(app.handle());
+            app.manage(commands::AppState::new(folder));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::current_folder,
+            commands::pick_folder,
+            commands::load_inventory,
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to run Inventory Viewer");
+}

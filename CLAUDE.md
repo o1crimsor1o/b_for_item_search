@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A Tauri v2 desktop app (Windows target; developed on Linux) that reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
+dumps and shows a per-item, per-character comparison of inventory and stash. It holds no history: the newest dump for
+each character is all that counts. Branding matches the sibling app `b_for_brahmin` (palette and type from its
+`src/theme.py`, emblem from `src/brand/icon.png`).
+
+## Commands
+
+All Rust commands run from `src-tauri/`.
+
+```bash
+cargo tauri dev --no-watch                       # run the app (Linux: WebKitGTK 4.1)
+cargo test                                       # unit tests
+cargo test legendary                             # a single test by name filter
+cargo test -- --ignored --nocapture real_dumps   # smoke test against real dumps in ../dumps (git-ignored)
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+cargo tauri build                                # installers; Windows ones come from .github/workflows/build-windows.yml
+```
+
+No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui`). The CLI comes from
+`cargo install tauri-cli --version "~2.13" --locked`.
+
+## Architecture
+
+- `src-tauri/src/inventory/` is pure logic with no Tauri dependency:
+  - `model.rs`: serde input/output types. Parsing is deliberately lenient (bad scalars become `None`, bad array entries are dropped).
+  - `types.rs`: `filterFlag` bitmask to `ItemType`, ported from the mod's `ItemTypes.as`.
+  - `mod.rs`: folder scan, then `build_comparison`. The tests live in `tests.rs`.
+- `src-tauri/src/commands.rs`: the entire IPC surface (`current_folder`, `pick_folder`, `load_inventory`).
+- `src-tauri/src/settings.rs`: remembers the chosen folder in the app config dir. This is the only file the app writes.
+- `ui/app.js`: all filtering, sorting and rendering happen client-side on the `Comparison` JSON.
+
+### Dump format facts (verified against real dumps)
+
+- The mod writes JSON into **`.ini`** files. Both `.ini` and `.json` are accepted.
+- Shape: `{modName, version, characterInventories: {<name>: {playerInventory[], stashInventory[], CharacterInfoData{name, level}}}}`, one character per dump.
+- Legendary effects are in `ItemCardEntries[text=="DESC"].value`, one per line, with `¬`/`§` suffix markers.
+- 4-star legendary mods carry their stars as a `¬¬¬¬ ` name prefix (`isLegendary` false, `numLegendaryStars` 0). `split_star_markers` turns that into stars.
+- Rows are grouped by name + type. For legendaries, stars, item level and effects are added to the key.
+
+## Security model (keep it intact)
+
+- **Adding a command** means updating `COMMANDS` in `build.rs` and `capabilities/main.json` (an `allow-<kebab-name>` entry). The app manifest makes app commands deny-by-default.
+- **No path from the webview.** The UI must never send a path; the folder is chosen through the Rust-side dialog. Plugin permissions (dialog, fs, etc.) are not granted to the webview.
+- **Folder scan rules.** Top-level `.json`/`.ini` only. Symlinks are skipped, and size and file-count caps apply (`Limits`).
+- **Untrusted dump data.** In `ui/app.js`, dump data is rendered with `textContent`/`createElement` only, never `innerHTML`.
+- **CSP only in release builds.** The CSP in `tauri.conf.json` is enforced in release builds only, not under `cargo tauri dev`. Check CSP behavior with a release build.
+
+## Dependency pin
+
+`tauri` is pinned to `~2.12.7` (and `tauri-build` to `~2.7.6`). tauri 2.13 links gtk 0.19, while `tauri-plugin-dialog`
+(through rfd 0.17) still links gtk 0.18, which fails to resolve. Lift the pin once a dialog release supports gtk 0.19.
+
+## Workflow
+
+Work on `development`. Changes reach `main` only through PRs.
