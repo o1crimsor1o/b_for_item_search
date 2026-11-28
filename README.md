@@ -33,15 +33,30 @@
 There are no prebuilt downloads: build it from this repo. You need Rust and the Tauri CLI
 (`cargo install tauri-cli --version "~2.13" --locked`). See [Building from source](#building-from-source) for details.
 
-### Linux
+### Arch Linux
+
+A PKGBUILD in `packaging/arch/` builds the latest `main` and installs it as a pacman package called
+`b-for-item-search-git`. The repo is private, so makepkg clones it over SSH and needs your GitHub SSH key loaded.
+
+```bash
+cd packaging/arch
+makepkg -si           # also installs build deps (cargo, cargo-tauri) and runtime deps (webkit2gtk-4.1 …)
+```
+
+Run `makepkg -si` again to update. `sudo pacman -R b-for-item-search-git` removes it.
+
+### Other Linux
 
 You also need WebKitGTK 4.1. Build as your normal user, then install:
 
 ```bash
 make                  # build
-sudo make install     # /usr/local/bin/inventory-viewer and its man page
+sudo make install     # /usr/local/bin/inventory-viewer, man page, menu entry and icons
 man inventory-viewer
 ```
+
+Either way, **B for Brahmin Item Search** appears in your app menu with the brahmin badge icon. The menu entry also
+supplies the window's icon on Wayland, where KDE otherwise shows a generic "W".
 
 `PREFIX` changes where it goes, for example `make install PREFIX=$HOME/.local` (no sudo needed). `sudo make uninstall`
 removes it again. `sudo make install` won't build anything: if the build is out of date, it tells you to run `make`
@@ -127,7 +142,7 @@ JavaScript.
 | Command | Does |
 |---|---|
 | `make` | Build the Linux binary (`src-tauri/target/release/inventory-viewer`) |
-| `sudo make install` / `sudo make uninstall` | Install or remove the binary and man page under `PREFIX` (default `/usr/local`) |
+| `sudo make install` / `sudo make uninstall` | Install or remove the binary, man page, menu entry and icons under `PREFIX` (default `/usr/local`) |
 | `make win` | Build the Windows setup `.exe` |
 | `make test` | Unit tests |
 | `make lint` | `cargo fmt --check` and clippy with warnings as errors |
@@ -151,6 +166,8 @@ There's no CI. Before opening a pull request, run `make lint test`.
 | `ui/` | The window: `index.html` (including the F1 help), `app.js`, `style.css` and brand art |
 | `docs/inventory-viewer.1` | The man page |
 | `Makefile` | Build, install and Windows targets |
+| `packaging/arch/PKGBUILD` | Arch package (builds `main` over SSH) |
+| `packaging/linux/` | The desktop menu entry |
 
 ---
 

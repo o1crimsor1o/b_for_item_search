@@ -18,5 +18,5 @@ pub fn run() {
             commands::load_inventory,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to run Inventory Viewer");
+        .expect("failed to run B for Brahmin Item Search");
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Inventory Viewer",
+  "productName": "B for Brahmin Item Search",
   "version": "0.1.0",
   "identifier": "io.github.o1crimsor1o.inventoryviewer",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Inventory Viewer",
+        "title": "B for Brahmin Item Search",
         "width": 1280,
         "height": 820,
         "minWidth": 760,
