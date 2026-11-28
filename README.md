@@ -41,6 +41,25 @@ build the installer once on your Windows PC:
 
 Your own build isn't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
 
+### Building the Windows installer on Linux
+
+Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.msi`). This has been tested on Arch.
+
+1. Use **rustup**, not the distro's `rust` package, and add the Windows target:
+   `rustup default stable && rustup target add x86_64-pc-windows-msvc`
+2. Install `cargo-xwin`, plus `clang`, `lld` and `llvm` (for `lld-link` and `llvm-rc`).
+3. Install **NSIS built for x86**. Tauri's installer is always 32-bit, so `makensis` needs the `x86-unicode` stubs and
+   plugins. On Arch, the AUR `nsis` package builds amd64 only by default. In its PKGBUILD, set `TARGET_ARCH=x86` and
+   `ZLIB_W32=/usr/i686-w64-mingw32/` (this needs `mingw-w64-gcc` and `mingw-w64-zlib`), then rebuild it with
+   `makepkg -sif`.
+4. Build:
+   ```bash
+   cd src-tauri
+   cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+   ```
+   On the first run, `cargo-xwin` downloads Microsoft's Windows SDK and C runtime, and accepts their license for you.
+   The setup ends up in `target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
+
 ## Using it
 
 1. **Dump each character.** In game, open your stash box and run Invent-O-Matic's item extractor. It writes the
