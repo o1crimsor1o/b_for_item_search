@@ -20,8 +20,16 @@ cargo test legendary                             # a single test by name filter
 cargo test -- --ignored --nocapture real_dumps   # smoke test against real dumps in ../dumps (git-ignored)
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-cargo tauri build                                # installers in target/release/bundle/ (Windows ones must be built on Windows)
+cargo tauri build                                # installers for the host OS in target/release/bundle/
+cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis   # Windows setup .exe from Linux
 ```
+
+The Linux→Windows cross-build needs:
+- rustup's `x86_64-pc-windows-msvc` target (Arch's `rust` package can't add it)
+- `cargo-xwin`, clang and lld
+- NSIS built with **x86** stubs and plugins, because Tauri's installer script starts with `Target x86-unicode`. The AUR `nsis` default is amd64-only and fails with `reading stub .../zlib-x86-unicode`.
+
+The `LNK4099` missing-PDB linker warnings, and the "`__TAURI_BUNDLE_TYPE` not found" warning (CLI 2.13 against tauri 2.12; it only affects the updater, which isn't used), are harmless.
 
 No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui`). The CLI comes from
 `cargo install tauri-cli --version "~2.13" --locked`.
