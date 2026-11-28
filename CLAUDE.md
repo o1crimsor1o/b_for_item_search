@@ -20,6 +20,15 @@ make win                 # Windows setup .exe via cargo-xwin (checks prerequisit
 make test / make lint    # cargo test / fmt --check + clippy -D warnings
 ```
 
+`packaging/arch/PKGBUILD` (`b-for-item-search-git`) clones `main` over `git+ssh` (the repo is private) and runs:
+- `make CARGO_ARGS=--frozen`
+- `cargo test --frozen`
+- `make install DESTDIR=$pkgdir PREFIX=/usr`
+
+To test unmerged changes, run makepkg on a copy whose `source=` points to `git+file://<repo>#branch=development`.
+
+The Wayland `app_id` is `inventory-viewer`, which must match `packaging/linux/inventory-viewer.desktop`. If it doesn't, KDE shows a generic "W" window icon instead of the brand icon.
+
 Release binaries come from `cargo tauri build`, never plain `cargo build`. Plain `cargo build` produces a dev-mode binary without the embedded UI or the CSP.
 
 `install` refuses to run when the build is out of date (`make -q build`), so cargo never runs as root. When you change user-visible behaviour, update all three places that describe it: `docs/inventory-viewer.1` (the man page), the F1 help `<dialog>` in `ui/index.html` (the Windows equivalent), and the README.

@@ -1,7 +1,7 @@
 # B for Brahmin Item Search
 #
 #   make                 build the Linux binary
-#   sudo make install    install it (and the man page) under PREFIX, default /usr/local
+#   sudo make install    install it (plus man page, menu entry, icons) under PREFIX, default /usr/local
 #   make win             build the Windows setup .exe (cross-compiled; see README)
 #
 # Build as your user first: `sudo make install` only copies files when the build is up to date,
@@ -9,13 +9,21 @@
 
 PREFIX  ?= /usr/local
 BINDIR  ?= $(PREFIX)/bin
-MANDIR  ?= $(PREFIX)/share/man
+DATADIR ?= $(PREFIX)/share
+MANDIR  ?= $(DATADIR)/man
 DESTDIR ?=
+# Extra arguments for cargo, e.g. CARGO_ARGS=--frozen for packaging.
+CARGO_ARGS ?=
 
 APP      := inventory-viewer
 TAURI    := src-tauri
 BIN      := $(TAURI)/target/release/$(APP)
 MANPAGE  := docs/$(APP).1
+DESKTOP  := packaging/linux/$(APP).desktop
+ICONS    := 32x32:32x32.png 64x64:64x64.png 128x128:128x128.png 256x256:128x128@2x.png
+
+INSTALLED := $(BINDIR)/$(APP) $(MANDIR)/man1/$(APP).1 $(DATADIR)/applications/$(APP).desktop \
+	$(foreach i,$(ICONS),$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(APP).png)
 
 WIN_TARGET     := x86_64-pc-windows-msvc
 WIN_BUNDLE_DIR := $(TAURI)/target/$(WIN_TARGET)/release/bundle/nsis
@@ -32,7 +40,7 @@ build: $(BIN)
 # `cargo tauri build` (not plain `cargo build`) embeds the UI and turns on release-only protections such as the CSP.
 $(BIN): $(SOURCES)
 	@$(MAKE) --no-print-directory check-tauri
-	cd $(TAURI) && cargo tauri build --no-bundle
+	cd $(TAURI) && cargo tauri build --no-bundle $(if $(CARGO_ARGS),-- $(CARGO_ARGS))
 	@touch $@   # cargo may leave an unchanged binary's mtime alone; keep make's view current
 
 install:
@@ -40,9 +48,12 @@ install:
 	@$(MAKE) --no-print-directory -q build || { echo "The build is out of date. Run 'make' as your user first, then 'sudo make install'."; exit 1; }
 	install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/$(APP)
 	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(APP).1
+	install -Dm644 $(DESKTOP) $(DESTDIR)$(DATADIR)/applications/$(APP).desktop
+	$(foreach i,$(ICONS),install -Dm644 $(TAURI)/icons/$(lastword $(subst :, ,$(i))) \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(APP).png;)
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/$(APP) $(DESTDIR)$(MANDIR)/man1/$(APP).1
+	rm -f $(addprefix $(DESTDIR),$(INSTALLED))
 
 win: check-win
 	cd $(TAURI) && cargo tauri build --runner cargo-xwin --target $(WIN_TARGET) --bundles nsis
