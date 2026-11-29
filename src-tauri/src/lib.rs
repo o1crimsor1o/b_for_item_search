@@ -20,8 +20,10 @@ pub fn run() {
             commands::pick_folder,
             commands::load_inventory,
             commands::pick_source,
+            commands::current_source,
             commands::refresh_inventory,
             commands::open_wiki_page,
+            commands::save_export,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run B for Item Search");

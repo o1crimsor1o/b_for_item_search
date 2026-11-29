@@ -20,13 +20,14 @@
       <div class="folder-actions">
         <button id="open-help" class="btn" type="button"><kbd>F1)</kbd> Help</button>
         <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O)</kbd> Choose folder</button>
-        <button id="pick-source" class="btn" type="button">Pick file</button>
+        <button id="pick-source" class="btn" type="button">Choose source file</button>
         <button id="auto-source" class="btn" type="button">Auto-detect</button>
         <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5)</kbd> Refresh</button>
       </div>
     </div>
   </header>
 
+  <p id="source-path" class="source-path" role="status"></p>
   <div class="import-feedback">
     <img id="import-brahmin" src="brand/refresh-brahmin.svg" alt="" width="48" height="27" hidden>
     <p id="import-status" role="status"></p>
@@ -49,7 +50,7 @@
     <section class="toolbar" aria-label="Filters">
       <label class="search">
         <span class="visually-hidden">Search items</span>
-        <input id="search" type="search" placeholder="Search items and legendary effects" autocomplete="off" spellcheck="false">
+        <input id="search" type="search" placeholder="Search items or effects, e.g. 3 star tacos" autocomplete="off" spellcheck="false">
         <kbd aria-hidden="true">/</kbd>
       </label>
       <label class="field">Character <select id="character-filter"><option value="">All characters</option></select></label>
@@ -85,7 +86,14 @@
       <div class="panel-head">
         <h2 id="items-title">Items</h2>
         <span id="item-count" class="panel-meta"></span>
+        <div id="result-actions" class="result-actions" hidden>
+          <button id="collapse-all" class="btn" type="button">Collapse all</button>
+          <button id="expand-all" class="btn" type="button">Expand all</button>
+          <button id="export-csv" class="btn" type="button">Export CSV</button>
+          <button id="export-json" class="btn" type="button">Export JSON</button>
+        </div>
       </div>
+      <p id="export-status" class="export-status" role="status"></p>
       <div id="empty" class="empty"></div>
       <div id="category-sections" class="category-sections"></div>
     </section>
@@ -116,7 +124,7 @@
           <li>Copy each character's file into one folder under its own name, for example <code>Main.ini</code> and
             <code>Mule.ini</code>. Files ending in <code>.json</code> are read too.</li>
           <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
-          <li>After extraction, press <b>Refresh</b> to import. Use <b>Pick file</b> if Steam detection cannot find the dump.</li>
+          <li>After extraction, press <b>Refresh</b> to import. Use <b>Choose source file</b> if Steam detection cannot find the dump.</li>
         </ol>
         <p>An imported snapshot takes precedence over manually copied dumps for the same character. Files that can't be read
           are skipped and listed in a warning.</p>
@@ -125,10 +133,11 @@
       <section>
         <h3>Inventory and characters</h3>
         <dl>
-          <dt>Search</dt><dd>Matches item names and legendary effects.</dd>
+          <dt>Search</dt><dd>Matches item names and legendary effects. Try <code>3 star tacos</code> or <code>stars:3</code> for exactly three stars.</dd>
           <dt>Both / Inventory / Stash</dt><dd>Chooses which counts are shown and totalled.</dd>
           <dt>Held by 2+ characters</dt><dd>Hides items only one character has.</dd>
-          <dt>Categories</dt><dd>Choose which groups to show. Expand a group to see its items and subtotal.</dd>
+          <dt>Categories</dt><dd>Check several categories or choose Only beside one. Click a section heading to toggle it, or use Collapse all and Expand all.</dd>
+          <dt>Export</dt><dd>Save the filtered results as CSV or JSON, including collapsed sections. To use Google Sheets, import the CSV there.</dd>
           <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
           <dt>Characters tab</dt><dd>See the save or import time for each character.</dd>
           <dt>Fallout Wiki</dt><dd>Linked item names open Fallout Wiki in your browser.</dd>
@@ -150,7 +159,7 @@
       <section>
         <label><input id="animate-refresh" type="checkbox" checked> Show the refresh animation</label>
         <h3>What it can touch</h3>
-        <p>Item Search reads dumps directly inside the folder you choose. Your inventory stays local. On Refresh,
+        <p>Item Search reads dumps directly inside the folder you choose. Your inventory stays local. Exports are saved to the file you choose. On Refresh,
           it reads the selected or detected extractor output and saves a snapshot in the chosen folder. Conflicting
           or empty replacements require confirmation. The app remembers your folder and manual dump source in its settings file.</p>
         <ul>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Show the Steam dump candidate, the path Refresh used, or the remembered manual source.
+- Search by exact star count, select a single category quickly, and expand or collapse every matching section.
+- Export filtered inventory to CSV or JSON. Import the CSV into Google Sheets for a spreadsheet view.
+
 ## 0.8.0
 
 - Rename the app to B for Item Search and the executable and man page to `b-for-item-search`.

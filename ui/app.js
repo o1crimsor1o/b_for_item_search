@@ -57,6 +57,8 @@ const el = {
   warnings: document.getElementById("warnings"),
   characters: document.getElementById("characters"),
   itemCount: document.getElementById("item-count"),
+  resultActions: document.getElementById("result-actions"),
+  exportStatus: document.getElementById("export-status"),
   empty: document.getElementById("empty"),
   help: document.getElementById("help"),
   openHelp: document.getElementById("open-help"),
@@ -167,10 +169,11 @@ async function load() {
     document.getElementById("characters-empty").hidden = false;
     el.sections.replaceChildren();
     el.itemCount.textContent = "";
+    el.resultActions.hidden = true;
     showMessage(String(err), true);
   } finally {
     state.loading = false;
-    el.refresh.disabled = !state.folder;
+    el.refresh.disabled = !state.folder || choosingSource;
   }
 }
 
@@ -261,8 +264,19 @@ function renderCharacters() {
   el.characters.replaceChildren(...items);
 }
 
+function parseSearch(query) {
+  let text = query.trim().toLowerCase();
+  const stars = text.match(/\bstars?:\s*([1-5])\b|\b([1-5])(?:\s*[-–]\s*|\s+)stars?\b|\b([1-5])\s*★/);
+  if (stars) {
+    text = text.replace(stars[0], " ").trim().replace(/\s+/g, " ")
+      .replace(/^show me(?:\s+|$)/, "").replace(/^all(?:\s+the)?(?:\s+|$)/, "")
+      .replace(/\s+i have[?.!]*$/, "").trim();
+  }
+  return { text, stars: stars ? Number(stars[1] ?? stars[2] ?? stars[3]) : null };
+}
+
 function visibleItems() {
-  const query = el.search.value.trim().toLowerCase();
+  const query = parseSearch(el.search.value);
   const sharedOnly = el.sharedOnly.checked;
   const legendaryOnly = el.legendaryOnly.checked;
   const characters = state.data.characters;
@@ -270,9 +284,10 @@ function visibleItems() {
   const rows = state.data.items.filter((item) => {
     if (hiddenCategories.has(categoryOf(item))) return false;
     if (legendaryOnly && !item.legendary) return false;
-    if (query) {
+    if (query.stars !== null && item.stars !== query.stars) return false;
+    if (query.text) {
       const haystack = [item.name, ...item.effects].join("\n").toLowerCase();
-      if (!haystack.includes(query)) return false;
+      if (!haystack.includes(query.text)) return false;
     }
     const holders = characters.filter((c) => countIn(item.holdings[c.name]) > 0).length;
     if (holders === 0 || (el.characterFilter.value && countIn(item.holdings[el.characterFilter.value]) === 0)) return false;
@@ -359,21 +374,23 @@ function syncCollapsed(section) {
   else collapsedCategories.add(category);
 }
 
-function renderTable() {
-  for (const section of el.sections.children) syncCollapsed(section);
-  rememberView();
-  const characters = visibleCharacters();
-  const rows = visibleItems();
+function groupItems(rows) {
   const groups = new Map();
   for (const item of rows) {
     const category = categoryOf(item);
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(item);
   }
+  return CATEGORY_ORDER.filter(category => groups.has(category)).map(category => [category, groups.get(category)]);
+}
+
+function renderTable() {
+  for (const section of el.sections.children) syncCollapsed(section);
+  rememberView();
+  const characters = visibleCharacters();
+  const rows = visibleItems();
   el.sections.replaceChildren();
-  for (const category of CATEGORY_ORDER) {
-    const items = groups.get(category);
-    if (!items) continue;
+  for (const [category, items] of groupItems(rows)) {
     const section = make("details", "inventory-category");
     section.dataset.category = category;
     section.open = !collapsedCategories.has(category);
@@ -397,6 +414,7 @@ function renderTable() {
     section.append(summary, wrap);
     el.sections.append(section);
   }
+  el.resultActions.hidden = rows.length === 0;
   el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
   showMessage(rows.length ? "" : "Nothing matches these filters.");
 }
@@ -407,8 +425,9 @@ function render() {
   if (state.data.characters.length === 0) {
     el.sections.replaceChildren();
     el.itemCount.textContent = "";
+    el.resultActions.hidden = true;
     showMessage(
-      "No dumps found in this folder. Run Invent-O-Matic at your stash box, then press Refresh. Use Pick file if Steam detection cannot find the dump.",
+      "No dumps found in this folder. Run Invent-O-Matic at your stash box, then press Refresh. Use Choose source file if Steam detection cannot find the dump.",
     );
     return;
   }
@@ -440,19 +459,118 @@ for (const button of el.locationButtons) {
   });
 }
 
+const categoryInputs = new Map();
+
+function showCategories(only) {
+  for (const [category, input] of categoryInputs) {
+    input.checked = !only || category === only;
+    if (input.checked) hiddenCategories.delete(category);
+    else hiddenCategories.add(category);
+  }
+  rememberView();
+  if (state.data?.characters.length) renderTable();
+}
+
+const allCategories = make("button", "btn", "Show all");
+allCategories.type = "button";
+allCategories.addEventListener("click", () => showCategories());
+el.categories.append(allCategories);
+
 for (const category of CATEGORY_ORDER) {
+  const choice = make("div", "category-choice");
   const label = make("label", "check");
   const input = make("input");
   input.type = "checkbox";
   input.checked = !hiddenCategories.has(category);
+  categoryInputs.set(category, input);
   input.addEventListener("change", () => {
     if (input.checked) hiddenCategories.delete(category);
     else hiddenCategories.add(category);
     rememberView();
     if (state.data?.characters.length) renderTable();
   });
+  const only = make("button", "btn", "Only");
+  only.type = "button";
+  only.setAttribute("aria-label", `Show only ${CATEGORY_LABELS[category]}`);
+  only.addEventListener("click", () => showCategories(category));
   label.append(input, make("span", null, CATEGORY_LABELS[category]));
-  el.categories.append(label);
+  choice.append(label, only);
+  el.categories.append(choice);
+}
+
+for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
+  document.getElementById(id).addEventListener("click", () => {
+    for (const section of el.sections.children) {
+      section.open = open;
+      syncCollapsed(section);
+    }
+    rememberView();
+  });
+}
+
+function exportRows() {
+  const characters = visibleCharacters();
+  return groupItems(visibleItems()).flatMap(([category, items]) => items.map(item => ({
+    name: item.name,
+    category: CATEGORY_LABELS[category],
+    type: TYPE_LABELS[item.itemType] ?? item.itemType,
+    legendary: item.legendary,
+    stars: item.stars,
+    itemLevel: item.itemLevel,
+    effects: item.effects,
+    total: rowTotal(item),
+    holdings: characters.map(({ name }) => {
+      const holding = item.holdings[name];
+      return {
+        character: name,
+        quantity: countIn(holding),
+        ...(state.location !== "stash" && { inventory: holding?.inventory ?? 0 }),
+        ...(state.location !== "inventory" && { stash: holding?.stash ?? 0 }),
+      };
+    }),
+  })));
+}
+
+function csvCell(value) {
+  if (value == null) return "";
+  if (typeof value !== "string") return String(value);
+  // Spreadsheet apps interpret formula-like text even in quoted CSV cells.
+  const text = /^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+function exportCsv(rows) {
+  const locations = state.location === "both" ? ["inventory", "stash"] : [state.location];
+  const headings = visibleCharacters().flatMap(({ name }) =>
+    locations.map(location => `${name} (${location})`),
+  );
+  const lines = [["Item", "Category", "Type", "Legendary", "Stars", "Item level", "Effects", "Total", ...headings]];
+  for (const row of rows) {
+    lines.push([row.name, row.category, row.type, row.legendary, row.stars, row.itemLevel, row.effects.join("\n"), row.total,
+      ...row.holdings.flatMap(holding => locations.map(location => holding[location]))]);
+  }
+  return lines.map(line => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+const exportButtons = ["csv", "json"].map(format => document.getElementById(`export-${format}`));
+for (const [index, format] of ["csv", "json"].entries()) {
+  exportButtons[index].addEventListener("click", async () => {
+    if (!state.data || exportButtons.some(button => button.disabled)) return;
+    const rows = exportRows();
+    if (!rows.length) return;
+    for (const button of exportButtons) button.disabled = true;
+    el.exportStatus.textContent = "";
+    try {
+      const content = format === "csv" ? exportCsv(rows)
+        : JSON.stringify({ location: state.location, items: rows }, null, 2) + "\n";
+      const saved = await invoke("save_export", { format, content });
+      if (saved) el.exportStatus.textContent = `Exported ${rows.length.toLocaleString()} rows to ${format.toUpperCase()}.`;
+    } catch (error) {
+      el.exportStatus.textContent = `Export failed: ${error}`;
+    } finally {
+      for (const button of exportButtons) button.disabled = false;
+    }
+  });
 }
 
 el.characterFilter.addEventListener("change", () => {
@@ -508,6 +626,16 @@ const refreshBrahmin = document.getElementById("import-brahmin");
 const confirmImport = document.getElementById("confirm-import");
 const pickSource = document.getElementById("pick-source");
 const autoSource = document.getElementById("auto-source");
+const sourcePath = document.getElementById("source-path");
+let manualSource = false;
+let choosingSource = false;
+
+function showSource(path, checked = false, used = false) {
+  if (manualSource && path) sourcePath.textContent = `Source · Manual: ${path}`;
+  else if (path) sourcePath.textContent = `Source · ${used ? "Auto-detected" : "Steam candidate"}: ${path}`;
+  else sourcePath.textContent = checked ? "Source · No Steam dump found. Choose source file to set the path."
+    : "Source · Steam auto-detect";
+}
 let importing = false;
 let noticeTimer;
 
@@ -520,16 +648,27 @@ function importNotice(message) {
 }
 
 async function setSource(clear) {
+  if (choosingSource || importing) return;
+  choosingSource = true;
+  for (const button of [pickSource, autoSource, el.refresh]) button.disabled = true;
   try {
     const path = await invoke("pick_source", { clear });
-    if (clear || path) importNotice(path ? "Source selected. Press Refresh to import." : "Steam auto-detection enabled.");
+    if (clear || path) {
+      manualSource = !clear;
+      showSource(path, true);
+      importNotice(path ? "Press Refresh to import." : "");
+    }
   } catch (err) {
     importNotice(String(err));
+  } finally {
+    choosingSource = false;
+    for (const button of [pickSource, autoSource]) button.disabled = false;
+    el.refresh.disabled = !state.folder || state.loading;
   }
 }
 
 async function refresh() {
-  if (!state.folder || importing || state.loading) return;
+  if (!state.folder || importing || choosingSource || state.loading) return;
   importing = true;
   refreshBrahmin.hidden = !animateRefresh.checked || document.hidden || !document.hasFocus();
   for (const button of [el.refresh, el.choose, pickSource, autoSource]) button.disabled = true;
@@ -537,6 +676,7 @@ async function refresh() {
   try {
     let result = await invoke("refresh_inventory", { confirmation: null, cancel: false });
     refreshBrahmin.hidden = true;
+    showSource(result.source, true, true);
     if (result.status === "confirm") {
       document.getElementById("confirm-import-message").textContent = result.message;
       confirmImport.returnValue = "cancel";
@@ -615,6 +755,17 @@ document.addEventListener("contextmenu", (event) => {
     return;
   }
   showFolder();
+  if (!choosingSource && !importing) {
+    try {
+      const path = await invoke("current_source");
+      if (!choosingSource && !importing && !sourcePath.textContent) {
+        manualSource = Boolean(path);
+        showSource(path);
+      }
+    } catch (error) {
+      importNotice(String(error));
+    }
+  }
   if (state.folder) {
     await load();
   } else {

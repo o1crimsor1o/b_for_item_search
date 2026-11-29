@@ -90,7 +90,7 @@ the release after merge.
 
 ## Security model (keep it intact)
 
-- **Write boundary.** The app stores its own preferences and writes character snapshots inside the selected dumps folder. It prompts before conflicting or empty replacements. Extractor output is read-only.
+- **Write boundary.** The app stores its own preferences and writes character snapshots inside the selected dumps folder. It prompts before conflicting or empty replacements. Extractor output is read-only. Filtered CSV and JSON exports are written only to a destination chosen in a native save dialog.
 
 - **Adding a command** means updating `COMMANDS` in `build.rs` and `capabilities/main.json` (an `allow-<kebab-name>` entry). The app manifest makes app commands deny-by-default.
 - **No path from the webview.** The UI must never send a path; the folder is chosen through the Rust-side dialog. Plugin permissions (dialog, fs, etc.) are not granted to the webview.

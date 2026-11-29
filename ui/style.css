@@ -424,3 +424,12 @@ td.total .count { color: var(--accent); }
 }
 
 .wiki-link:hover { color: var(--accent-hi); }
+
+.result-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; }
+.items-panel .panel-head { flex-wrap: wrap; }
+.export-status { margin: .25rem .75rem; color: var(--text-dim); }
+.export-status:empty { display: none; }
+.category-choice { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.inventory-category summary::marker { color: var(--accent); }
+
+.source-path { margin: 0; padding: .25rem 1rem; color: var(--text-dim); overflow-wrap: anywhere; font-size: .875rem; }
