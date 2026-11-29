@@ -104,17 +104,23 @@
     </section>
     <section id="config-view" class="view" role="tabpanel" aria-labelledby="config-tab" hidden>
       <section class="panel config-panel" aria-labelledby="config-title">
-        <div class="panel-head"><h2 id="config-title">Better Inventory</h2></div>
+        <div class="panel-head"><h2 id="config-title">Mod configuration</h2></div>
         <div class="config-body">
+          <label class="field">Mod
+            <select id="config-mod">
+              <option value="betterInventory">Better Inventory</option>
+              <option value="improvedPipboyStats">Improved Pipboy Stats</option>
+            </select>
+          </label>
           <div class="config-actions">
             <button id="detect-config" class="btn" type="button">Find in Steam</button>
             <button id="pick-config" class="btn" type="button">Pick config file</button>
           </div>
           <p id="config-path" class="config-path" hidden></p>
-          <p id="config-status" role="status">Open BetterInventoryConfig.json to edit its settings.</p>
-          <fieldset id="config-fields" hidden><legend>Inventory options</legend></fieldset>
+          <p id="config-status" role="status">Find or pick the configuration file for this mod.</p>
+          <fieldset id="config-fields" hidden><legend>Settings</legend></fieldset>
           <div id="config-edit-actions" class="config-actions" hidden>
-            <button id="config-defaults" class="btn" type="button">Restore defaults</button>
+            <button id="config-defaults" class="btn" type="button">Restore available defaults</button>
             <button id="config-preview" class="btn btn-primary" type="button">Preview changes</button>
           </div>
         </div>
@@ -122,7 +128,7 @@
     </section>
   </main>
   <dialog id="config-review" class="help config-review" aria-labelledby="config-review-title">
-    <div class="panel-head"><h2 id="config-review-title">Review Better Inventory changes</h2></div>
+    <div class="panel-head"><h2 id="config-review-title">Review mod configuration changes</h2></div>
     <div class="config-review-files">
       <section aria-label="Current file"><h3>Current file</h3><pre id="config-before" tabindex="0"></pre></section>
       <section aria-label="Proposed file"><h3>Proposed file</h3><pre id="config-after" tabindex="0"></pre></section>
@@ -162,7 +168,7 @@
           <dt>Categories</dt><dd>Choose which groups to show. Expand a group to see its items and subtotal.</dd>
           <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
           <dt>Characters tab</dt><dd>See the save or import time for each character.</dd>
-          <dt>Mod settings</dt><dd>Edit Better Inventory toggles, preview changes, and back up the current file before applying.</dd>
+          <dt>Mod settings</dt><dd>Edit Better Inventory or Improved Pipboy Stats settings, then preview and back up before applying.</dd>
           <dt>Fallout Wiki</dt><dd>Linked item names open Fallout Wiki in your browser.</dd>
           <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
         </dl>

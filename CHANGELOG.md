@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Edit Improved Pipboy Stats hotkeys, heading text, hide lists, and perk and curve-table mappings.
+- Preserve configuration comments and formatting outside edited values.
+
 ## 0.5.0
 
 - Add a Better Inventory editor with JSON preview, external-change detection, and timestamped backups.

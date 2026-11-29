@@ -130,6 +130,6 @@ The bundled catalog is verified against Fallout Wiki’s MediaWiki Action API at
 
 Fallout Wiki (Nukapedia) attributes community text under CC BY-SA 3.0 unless otherwise marked. The starter catalog’s candidate images have Fallout 4 or Fallout 76 game-asset copyright tags on their file pages. Links ship without those assets. When an eligible file’s license is verified, fetch it only when visible, retain file-level attribution, and link to its source and license.
 
-### Better Inventory configuration
+### Mod configuration
 
-See `docs/config-schemas/better-inventory.md` for upstream fields and defaults. The native picker or Steam detection supplies the config path. IPC accepts only boolean settings and an opaque preview ID. Apply checks the original bytes, writes a timestamped backup, and atomically replaces the file using CRLF.
+See `docs/config-schemas/` for verified fields and defaults. The shared editor preserves comments and formatting outside edited values. The native picker or Steam detection supplies the config path. IPC accepts only a supported mod identifier, settings validated against its schema, and an opaque preview ID. Apply checks the original bytes, writes a timestamped backup, and atomically replaces the file using CRLF.

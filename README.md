@@ -25,7 +25,7 @@
 | **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
 | **Refresh-triggered imports** | Locate the Steam dump automatically or choose an export manually. Each character keeps one current imported snapshot. |
 | **Fallout Wiki references** | Open verified item pages in your browser. The app selects links from a bundled catalog. |
-| **Better Inventory settings** | Edit gameplay and debug settings, preview the JSON, and apply with an automatic backup. |
+| **Mod settings** | Edit Better Inventory and Improved Pipboy Stats settings, preview the changes, and apply with an automatic backup. |
 | **Character snapshots** | See whether each snapshot was imported or read from a saved file, along with its update time. |
 | **Tells you what it skipped** | Broken, oversized or unrecognised files are listed in a warning instead of being silently ignored. |
 
@@ -119,11 +119,11 @@ The Inventory tab remembers category visibility, collapsed sections, search, cha
 
 ## Mod settings
 
-Open the Mod settings tab and use **Find in Steam** or **Pick config file** to open `BetterInventoryConfig.json`. Edit the toggles, preview the current and proposed JSON, then choose **Back up and apply**. The app preserves other settings, keeps a timestamped copy beside the config, and stops if another program changed the file after you opened it.
+Choose Better Inventory or Improved Pipboy Stats in the Mod settings tab, then use **Find in Steam** or **Pick config file**. Preview the current and proposed configuration, then choose **Back up and apply**. The app preserves other settings, keeps a timestamped copy beside the config, and stops if another program changed the file after you opened it.
 
 ## Security
 
-Item Search reads your saved dump folder and the selected or detected extractor output.
+Item Search reads your saved dump folder, the selected or detected extractor output, and mod configuration files you open.
 
 - **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements.
 - **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
