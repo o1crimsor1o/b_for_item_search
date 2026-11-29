@@ -1,0 +1,955 @@
+{
+  "modName": "Invent-O-Matic-Extractor",
+  "version": 3.01,
+  "characterInventories": {
+    "Cedar": {
+      "playerInventory": [
+        {
+          "text": "Weapon 1",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 1",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 2",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 3",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 3",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 4",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 5",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 5",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 6",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 7",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 7",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 8",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 9",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 9",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 10",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 11",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 11",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 12",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 13",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 13",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 14",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 15",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 15",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 16",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 17",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 17",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 18",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 19",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 19",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 20",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 21",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 21",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 22",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 23",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 23",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 24",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 25",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 25",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 26",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 27",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 27",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 28",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 29",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 29",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 30",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 31",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 31",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 32",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 33",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 33",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 34",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 35",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 35",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 36",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 37",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 37",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 38",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 39",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 39",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        }
+      ],
+      "stashInventory": [
+        {
+          "text": "Armor 1",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 2",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 2",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 3",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 4",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 4",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 5",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 6",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 6",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 7",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 8",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 8",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 9",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 10",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 10",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 11",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 12",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 12",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 13",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 14",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 14",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 15",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 16",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 16",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 17",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 18",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 18",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 19",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 20",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 20",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 21",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 22",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 22",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 23",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 24",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 24",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 25",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 26",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 26",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 27",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 28",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 28",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 29",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 30",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 30",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 31",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 32",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 32",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 33",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 34",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 34",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 35",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 36",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 36",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 37",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 38",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 38",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 39",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        }
+      ],
+      "AccountInfoData": {
+        "name": "Synthetic"
+      },
+      "CharacterInfoData": {
+        "name": "Cedar",
+        "level": 151
+      }
+    }
+  }
+}

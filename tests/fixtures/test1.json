@@ -1,0 +1,187 @@
+{
+  "modName": "Invent-O-Matic-Extractor",
+  "version": 3.01,
+  "characterInventories": {
+    "Aster": {
+      "playerInventory": [
+        {
+          "text": "Weapon 1",
+          "count": 1,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 1",
+          "count": 3,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 2",
+          "count": 5,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 3",
+          "count": 7,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 3",
+          "count": 2,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 4",
+          "count": 4,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 5",
+          "count": 6,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 5",
+          "count": 1,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 6",
+          "count": 3,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 7",
+          "count": 5,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 7",
+          "count": 7,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        }
+      ],
+      "stashInventory": [
+        {
+          "text": "Armor 1",
+          "count": 2,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 2",
+          "count": 4,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 2",
+          "count": 6,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 3",
+          "count": 1,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 4",
+          "count": 3,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 4",
+          "count": 5,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 5",
+          "count": 7,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Weapon 6",
+          "count": 2,
+          "filterFlag": 4,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Aid 6",
+          "count": 4,
+          "filterFlag": 64,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        },
+        {
+          "text": "Armor 7",
+          "count": 6,
+          "filterFlag": 8,
+          "isLegendary": false,
+          "numLegendaryStars": 0,
+          "ItemCardEntries": []
+        }
+      ],
+      "AccountInfoData": {
+        "name": "Synthetic"
+      },
+      "CharacterInfoData": {
+        "name": "Aster",
+        "level": 22
+      }
+    }
+  }
+}

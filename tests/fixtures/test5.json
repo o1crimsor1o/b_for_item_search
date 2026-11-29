@@ -1,0 +1,17 @@
+{
+  "modName": "Invent-O-Matic-Extractor",
+  "version": 3.01,
+  "characterInventories": {
+    "Elm": {
+      "playerInventory": [],
+      "stashInventory": [],
+      "AccountInfoData": {
+        "name": "Synthetic"
+      },
+      "CharacterInfoData": {
+        "name": "Elm",
+        "level": 12
+      }
+    }
+  }
+}
