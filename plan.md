@@ -4,7 +4,7 @@
 >
 > **Last updated:** 2026-11-29
 >
-> **Current milestone:** v0.9.0 search, filtered export, and source-path visibility.
+> **Current milestone:** v0.10.0 animated header brahmin.
 
 ## How to use this plan (for the implementing agent)
 
@@ -335,7 +335,7 @@ Before merging:
 
 ## 10. Remaining implementation order
 
-1. Finish v0.9.0 release verification, including search, filtered export, source selection, and the Windows/Linux parity smoke test.
+1. Finish v0.10.0 release verification, including the header animation, the F1 motion toggle, and Windows/Linux parity.
 2. Expand fixture-based import coverage where section 3 calls for checks beyond the existing tests. Use the existing snapshot storage for import work. Evaluate storage changes when a management feature needs them.
 3. Add character management, including confirmed removal, stable record IDs, and backup/restore. Follow with diagnostics.
 4. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
