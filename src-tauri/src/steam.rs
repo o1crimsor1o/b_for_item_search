@@ -86,3 +86,28 @@ pub fn candidates() -> Vec<PathBuf> {
     }
     paths
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_both_library_layouts() {
+        let steam = tempfile::tempdir().unwrap();
+        let modern = tempfile::tempdir().unwrap();
+        let legacy = tempfile::tempdir().unwrap();
+        let escaped = |path: &Path| path.to_string_lossy().replace('\\', "\\\\");
+        let config = format!(
+            "\"libraryfolders\"\n{{\n\"1\" \"{}\"\n\"2\"\n{{\n\"path\" \"{}\"\n}}\n}}",
+            escaped(legacy.path()),
+            escaped(modern.path()),
+        );
+        let apps = steam.path().join("steamapps");
+        std::fs::create_dir(&apps).unwrap();
+        std::fs::write(apps.join("libraryfolders.vdf"), config).unwrap();
+        assert_eq!(
+            libraries(steam.path()),
+            [steam.path(), legacy.path(), modern.path()]
+        );
+    }
+}

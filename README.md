@@ -96,8 +96,7 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 1. **Dump each character.** In game, open your stash box and run Invent-O-Matic's item extractor. It writes the
    character's inventory and stash as JSON, into a file ending in `.ini`.
-2. **Collect the dumps.** Copy each character's file into one folder and give each copy its own name, for example
-   `Main.ini` and `Mule.ini`. `.json` files work too.
+2. **Choose a destination.** Use an empty folder or one containing your existing `.ini` and `.json` dumps.
 3. **Open the folder.** In Item Search, press **Choose folder** and pick that folder. It's remembered next time.
 4. **Refresh after a new dump.** Press **Refresh** to import your current dump. Use **Pick file** for a manual source and **Auto-detect** to return to Steam detection.
 
@@ -111,7 +110,7 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 > [!TIP]
 > Each character's dump only needs its own file name in the folder. When a character appears in more than one file,
-> the most recently saved file wins, so an old copy left behind won't hide a newer one.
+> a managed import takes precedence. Among older manually copied dumps, the most recently saved file wins.
 
 ## Security
 

@@ -109,3 +109,13 @@ Actions workflows or any other paid service. Run fmt, clippy and the tests local
 The original refresh brahmin is drawn directly in `ui/brand/refresh-brahmin.svg` using the side-view silhouette and palette shared by the sibling B for Brahmin and F76 Manager projects.
 The webview animates it in CSS and stops the animation when reduced motion is requested
 or when the window loses focus.
+
+### Import parity smoke test
+
+Run on Linux and native Windows with synthetic dumps.
+
+1. Start the app and choose a saved folder. Check that both actions display existing data without writing a dump.
+2. Refresh with both Steam candidates present. Check that the newer valid file wins, Data wins a tie, and an invalid preferred file falls back to the valid candidate.
+3. Pick a source using the native dialog, refresh via F5, and verify the saved notice and character level. Select Auto-detect and confirm Steam discovery resumes on the next Refresh.
+4. Refresh the same source unchanged, then change its contents. Verify the skip and silent update respectively. Import a case-only or empty replacement, checking Cancel and Overwrite and comparing the other character's file.
+5. Inspect the saved file for CRLF. Check the refresh artwork, animation preference, and static reduced-motion pose.
