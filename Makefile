@@ -1,4 +1,4 @@
-# B for Brahmin Item Search
+# B for Item Search
 #
 #   make                 build the Linux binary
 #   sudo make install    install it (plus man page, menu entry, icons) under PREFIX, default /usr/local
@@ -15,7 +15,7 @@ DESTDIR ?=
 # Extra arguments for cargo, e.g. CARGO_ARGS=--frozen for packaging.
 CARGO_ARGS ?=
 
-APP      := inventory-viewer
+APP      := b-for-item-search
 TAURI    := src-tauri
 BIN      := $(TAURI)/target/release/$(APP)
 MANPAGE  := docs/$(APP).1

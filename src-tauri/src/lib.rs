@@ -24,5 +24,5 @@ pub fn run() {
             commands::open_wiki_page,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to run B for Brahmin Item Search");
+        .expect("failed to run B for Item Search");
 }

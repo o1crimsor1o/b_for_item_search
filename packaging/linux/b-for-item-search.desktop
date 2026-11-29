@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=B for Brahmin Item Search
+Name=B for Item Search
 GenericName=Inventory Viewer
 Comment=Compare Fallout 76 inventories across characters from Invent-O-Matic dumps
-Exec=inventory-viewer
-Icon=inventory-viewer
+Exec=b-for-item-search
+Icon=b-for-item-search
 Terminal=false
 Categories=Game;
 Keywords=Fallout;Fallout 76;inventory;stash;Invent-O-Matic;
-StartupWMClass=inventory-viewer
+StartupWMClass=b-for-item-search
