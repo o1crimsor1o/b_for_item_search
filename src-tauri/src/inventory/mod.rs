@@ -226,6 +226,11 @@ pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
                 level: inventory.character_info.level,
                 file: loaded.file_name.clone(),
                 updated_unix_ms,
+                managed: loaded
+                    .dump
+                    .import_metadata
+                    .as_ref()
+                    .is_some_and(|metadata| metadata["version"] == 1),
             };
             latest.insert(name.to_lowercase(), (summary, inventory));
         }

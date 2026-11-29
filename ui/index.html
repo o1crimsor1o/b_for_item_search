@@ -40,15 +40,31 @@
   </dialog>
 
   <main>
+    <div class="view-tabs" role="tablist" aria-label="Views">
+      <button class="btn" id="inventory-tab" role="tab" aria-selected="true" aria-controls="inventory-view">Inventory</button>
+      <button class="btn" id="characters-tab" role="tab" aria-selected="false" aria-controls="characters-view" tabindex="-1">Characters</button>
+    </div>
+    <div id="warnings" class="warnings" role="status" hidden></div>
+    <section id="inventory-view" class="view" role="tabpanel" aria-labelledby="inventory-tab">
     <section class="toolbar" aria-label="Filters">
       <label class="search">
         <span class="visually-hidden">Search items</span>
         <input id="search" type="search" placeholder="Search items and legendary effects" autocomplete="off" spellcheck="false">
         <kbd aria-hidden="true">/</kbd>
       </label>
-      <label class="field">
-        <span>Type</span>
-        <select id="type-filter"><option value="">All types</option></select>
+      <label class="field">Character <select id="character-filter"><option value="">All characters</option></select></label>
+      <details class="category-picker">
+        <summary>Categories</summary>
+        <fieldset id="category-options"><legend class="visually-hidden">Visible categories</legend></fieldset>
+      </details>
+      <label class="field">Sort
+        <select id="item-sort">
+          <option value="name:1">Name A–Z</option>
+          <option value="name:-1">Name Z–A</option>
+          <option value="total:-1">Quantity high to low</option>
+          <option value="total:1">Quantity low to high</option>
+          <optgroup id="character-sort" label="By character"></optgroup>
+        </select>
       </label>
       <div class="segmented" role="radiogroup" aria-label="Count items in">
         <button type="button" role="radio" data-location="both" aria-checked="true">Both</button>
@@ -65,8 +81,16 @@
       </label>
     </section>
 
-    <div id="warnings" class="warnings" role="status" hidden></div>
-
+    <section class="panel items-panel" aria-labelledby="items-title">
+      <div class="panel-head">
+        <h2 id="items-title">Items</h2>
+        <span id="item-count" class="panel-meta"></span>
+      </div>
+      <div id="empty" class="empty"></div>
+      <div id="category-sections" class="category-sections"></div>
+    </section>
+    </section>
+    <section id="characters-view" class="view" role="tabpanel" aria-labelledby="characters-tab" hidden>
     <section class="panel characters-panel" aria-labelledby="characters-title">
       <div class="panel-head">
         <h2 id="characters-title">Characters</h2>
@@ -74,18 +98,7 @@
       <ul id="characters" class="characters"></ul>
     </section>
 
-    <section class="panel items-panel" aria-labelledby="items-title">
-      <div class="panel-head">
-        <h2 id="items-title">Items</h2>
-        <span id="item-count" class="panel-meta"></span>
-      </div>
-      <div id="empty" class="empty"></div>
-      <div class="table-wrap">
-        <table id="items" hidden>
-          <thead><tr id="items-head"></tr></thead>
-          <tbody id="items-body"></tbody>
-        </table>
-      </div>
+      <p id="characters-empty" class="empty" hidden>No character dumps loaded.</p>
     </section>
   </main>
 
@@ -105,17 +118,19 @@
           <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
           <li>After extraction, press <b>Refresh</b> to import. Use <b>Pick file</b> if Steam detection cannot find the dump.</li>
         </ol>
-        <p>If a character appears in more than one file, the most recently saved file wins. Files that can't be read
+        <p>An imported snapshot takes precedence over manually copied dumps for the same character. Files that can't be read
           are skipped and listed in a warning.</p>
       </section>
 
       <section>
-        <h3>The table</h3>
+        <h3>Inventory and characters</h3>
         <dl>
           <dt>Search</dt><dd>Matches item names and legendary effects.</dd>
           <dt>Both / Inventory / Stash</dt><dd>Chooses which counts are shown and totalled.</dd>
           <dt>Held by 2+ characters</dt><dd>Hides items only one character has.</dd>
-          <dt>Column headers</dt><dd>Click to sort; click again to reverse.</dd>
+          <dt>Categories</dt><dd>Choose which groups to show. Expand a group to see its items and subtotal.</dd>
+          <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
+          <dt>Characters tab</dt><dd>See the save or import time for each character.</dd>
           <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
         </dl>
       </section>
@@ -124,7 +139,7 @@
         <h3>Keys</h3>
         <dl class="keys">
           <dt><kbd>F1</kbd></dt><dd>Show this help</dd>
-          <dt><kbd>F5</kbd></dt><dd>Read the folder again</dd>
+          <dt><kbd>F5</kbd></dt><dd>Import and reload the inventory</dd>
           <dt><kbd>Ctrl+O</kbd></dt><dd>Choose the folder</dd>
           <dt><kbd>/</kbd> <kbd>Ctrl+F</kbd></dt><dd>Jump to search</dd>
           <dt><kbd>Esc</kbd></dt><dd>Clear the search, or close this help</dd>

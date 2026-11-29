@@ -119,3 +119,7 @@ Run on Linux and native Windows with synthetic dumps.
 3. Pick a source using the native dialog, refresh via F5, and verify the saved notice and character level. Select Auto-detect and confirm Steam discovery resumes on the next Refresh.
 4. Refresh the same source unchanged, then change its contents. Verify the skip and silent update respectively. Import a case-only or empty replacement, checking Cancel and Overwrite and comparing the other character's file.
 5. Inspect the saved file for CRLF. Check the refresh artwork, animation preference, and static reduced-motion pose.
+
+The Inventory tab groups items in a fixed category order and remembers filters, collapse state, and the selected tab.
+Bobbleheads and recognized magazine series are grouped by display name when the dump has a general category.
+The resting brahmin is original SVG art in `ui/brand/resting-brahmin.svg`, based on the refresh character.
