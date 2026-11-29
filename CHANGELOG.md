@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Refocus B for Brahmin on viewing inventories and importing dumps. Remove the Better Inventory, Improved Pipboy Stats, and Improved Workbench configuration editors. Existing mod configuration files and timestamped backups stay in place.
+- Reject imports that would overwrite an existing file that does not contain a character dump.
+
 ## 0.7.0
 
 - Add the Improved Workbench editor, including crafting rules, repair, legendary mod tracking, perk cards, and layout.

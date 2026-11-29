@@ -5,7 +5,7 @@
 
 pkgname=b-for-item-search-git
 _repo=b_for_item_search
-pkgver=0.7.0.r0.g0000000
+pkgver=0.8.0.r0.g0000000
 pkgrel=1
 pkgdesc='B for Brahmin Item Search: compare Fallout 76 inventories across characters from Invent-O-Matic dumps'
 arch=('x86_64')

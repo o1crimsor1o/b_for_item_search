@@ -69,12 +69,6 @@ fn installations() -> impl Iterator<Item = PathBuf> {
         .filter(|install| install.join("Fallout76.exe").is_file())
 }
 
-pub fn mod_config(filename: &str) -> Option<PathBuf> {
-    installations()
-        .map(|install| install.join("Data").join(filename))
-        .find(|path| crate::import::open_regular(path).is_ok())
-}
-
 pub fn candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     for install in installations() {

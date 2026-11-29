@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Tauri v2 desktop app (Windows target; developed on Linux) that reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
+An inventory viewer and dump importer for Windows and Linux, built with Tauri v2. It reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
 dumps and shows a per-item, per-character comparison of inventory and stash. It holds no history: the newest dump for
 each character is all that counts. Branding matches the sibling app `b_for_brahmin` (palette and type from its
 `src/theme.py`, emblem from `src/brand/icon.png`).
@@ -88,6 +88,8 @@ the release after merge.
 
 ## Security model (keep it intact)
 
+- **Write boundary.** The app stores its own preferences and writes character snapshots inside the selected dumps folder. It prompts before conflicting or empty replacements. Extractor output is read-only.
+
 - **Adding a command** means updating `COMMANDS` in `build.rs` and `capabilities/main.json` (an `allow-<kebab-name>` entry). The app manifest makes app commands deny-by-default.
 - **No path from the webview.** The UI must never send a path; the folder is chosen through the Rust-side dialog. Plugin permissions (dialog, fs, etc.) are not granted to the webview.
 - **Folder scan rules.** Top-level `.json`/`.ini` only. Symlinks are skipped, and size and file-count caps apply (`Limits`).
@@ -119,6 +121,7 @@ Run on Linux and native Windows with synthetic dumps.
 3. Pick a source using the native dialog, refresh via F5, and verify the saved notice and character level. Select Auto-detect and confirm Steam discovery resumes on the next Refresh.
 4. Refresh the same source unchanged, then change its contents. Verify the skip and silent update respectively. Import a case-only or empty replacement, checking Cancel and Overwrite and comparing the other character's file.
 5. Inspect the saved file for CRLF. Check the refresh artwork, animation preference, and static reduced-motion pose.
+6. Check that Inventory and Characters are the available tabs. Open F1 help and verify the import and viewing instructions. Compare any existing mod configuration files and backups against their pre-test copies.
 
 The Inventory tab groups items in a fixed category order and remembers filters, collapse state, and the selected tab.
 Bobbleheads and recognized magazine series are grouped by display name when the dump has a general category.
@@ -129,7 +132,3 @@ The resting brahmin is original SVG art in `ui/brand/resting-brahmin.svg`, based
 The bundled catalog is verified against Fallout Wiki’s MediaWiki Action API at `https://fallout.fandom.com/api.php` (MediaWiki 1.43.10, JSON format version 2, verified 2026-11-28). Rust opens only catalogued article URLs on that host in the default browser. The app sends no inventory data to the wiki.
 
 Fallout Wiki (Nukapedia) attributes community text under CC BY-SA 3.0 unless otherwise marked. The starter catalog’s candidate images have Fallout 4 or Fallout 76 game-asset copyright tags on their file pages. Links ship without those assets. When an eligible file’s license is verified, fetch it only when visible, retain file-level attribution, and link to its source and license.
-
-### Mod configuration
-
-See `docs/config-schemas/` for verified fields and defaults. The shared editor preserves comments and formatting outside edited values. The native picker or Steam detection supplies the config path. IPC accepts only a supported mod identifier, settings validated against its schema, and an opaque preview ID. Apply checks the original bytes, writes a timestamped backup, and atomically replaces the file using CRLF.

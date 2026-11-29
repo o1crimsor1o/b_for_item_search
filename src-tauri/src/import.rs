@@ -39,7 +39,7 @@ fn regular(meta: &Metadata) -> bool {
     meta.is_file()
 }
 
-pub(crate) fn open_regular(path: &Path) -> Result<File> {
+fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -365,6 +365,16 @@ pub fn apply(folder: &Path, dump: &Prepared, expected: Option<&str>) -> Result<I
     {
         return Err("The destination file contains multiple characters. Choose another folder or move the file before importing".into());
     }
+    if previous_target.is_some()
+        && !existing["characterInventories"]
+            .as_object()
+            .and_then(|records| records.values().next())
+            .is_some_and(|record| {
+                record["playerInventory"].is_array() || record["stashInventory"].is_array()
+            })
+    {
+        return Err("The destination file is not a character dump. Choose another folder or move the file before importing".into());
+    }
     let metadata = &existing[IMPORT_METADATA];
     let name_matches = existing["characterInventories"]
         .as_object()
@@ -519,6 +529,20 @@ mod tests {
         let comparison = crate::inventory::load_folder(&folder, &Default::default()).unwrap();
         assert_eq!(comparison.characters.len(), 1);
         assert_eq!(comparison.characters[0].name, "aster");
+    }
+
+    #[test]
+    fn import_preserves_non_dump_files() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("Aster.ini");
+        let config = b"[Settings]\r\nenabled=1\r\n";
+        fs::write(&target, config).unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/test1.json");
+        let dump = prepare(&source).unwrap();
+
+        let error = apply(folder.path(), &dump, None).err().unwrap();
+        assert!(error.contains("not a character dump"));
+        assert_eq!(fs::read(target).unwrap(), config);
     }
 
     #[test]
