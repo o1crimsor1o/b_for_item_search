@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "load_inventory",
     "pick_source",
     "refresh_inventory",
+    "open_wiki_page",
 ];
 
 fn main() {

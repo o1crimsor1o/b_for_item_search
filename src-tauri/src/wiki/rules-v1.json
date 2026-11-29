@@ -1,0 +1,48 @@
+{
+  "pages": {
+    "WEAPON": {
+      "the fixer": 592410,
+      "railway rifle": 578726
+    },
+    "ARMOR": {
+      "secret service armor": 615760
+    },
+    "FOOD_WATER": {
+      "canned dog food": 577087,
+      "purified water": 577254
+    },
+    "AID": {
+      "disease cure": 577053,
+      "radaway": 577103,
+      "stimpak": 577090
+    },
+    "AMMO": {
+      ".308 round": 578227,
+      ".45 round": 578230,
+      "5.56 round": 578233,
+      "fusion core": 577755,
+      "plasma cartridge": 578441
+    }
+  },
+  "overrides": {
+    "AMMO": {
+      "5.56mm round": 578233,
+      "bulk 5.56mm round": 578233
+    }
+  },
+  "titles": {
+    "592410": "The Fixer",
+    "578726": "Railway rifle (Fallout 76)",
+    "615760": "Secret Service armor",
+    "577087": "Canned dog food (Fallout 76)",
+    "577254": "Purified water (Fallout 76)",
+    "577053": "Disease cure",
+    "577103": "RadAway (Fallout 76)",
+    "577090": "Stimpak (Fallout 76)",
+    "578227": ".308 round (Fallout 76)",
+    "578230": ".45 round (Fallout 76)",
+    "578233": "5.56 round (Fallout 76)",
+    "577755": "Fusion core (Fallout 76)",
+    "578441": "Plasma cartridge (Fallout 76)"
+  }
+}

@@ -3,6 +3,7 @@ mod import;
 pub mod inventory;
 mod settings;
 mod steam;
+mod wiki;
 
 use tauri::Manager;
 
@@ -20,6 +21,7 @@ pub fn run() {
             commands::load_inventory,
             commands::pick_source,
             commands::refresh_inventory,
+            commands::open_wiki_page,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run B for Brahmin Item Search");

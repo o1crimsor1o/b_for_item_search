@@ -121,6 +121,7 @@ pub struct CharacterSummary {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemRow {
+    pub wiki_page: Option<u32>,
     pub name: String,
     pub item_type: ItemType,
     pub legendary: bool,

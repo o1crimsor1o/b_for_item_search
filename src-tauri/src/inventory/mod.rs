@@ -288,6 +288,7 @@ fn add_item(
         legendary,
     };
     let row = rows.entry(key.clone()).or_insert_with(|| ItemRow {
+        wiki_page: crate::wiki::page(item_type, &key.name),
         name: key.name,
         item_type,
         legendary: key.legendary.is_some(),

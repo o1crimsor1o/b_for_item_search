@@ -123,3 +123,9 @@ Run on Linux and native Windows with synthetic dumps.
 The Inventory tab groups items in a fixed category order and remembers filters, collapse state, and the selected tab.
 Bobbleheads and recognized magazine series are grouped by display name when the dump has a general category.
 The resting brahmin is original SVG art in `ui/brand/resting-brahmin.svg`, based on the refresh character.
+
+### Fallout Wiki references
+
+The bundled catalog is verified against Fallout Wiki’s MediaWiki Action API at `https://fallout.fandom.com/api.php` (MediaWiki 1.43.10, JSON format version 2, verified 2026-11-28). Rust opens only catalogued article URLs on that host in the default browser. The app sends no inventory data to the wiki.
+
+Fallout Wiki (Nukapedia) attributes community text under CC BY-SA 3.0 unless otherwise marked. The starter catalog’s candidate images have Fallout 4 or Fallout 76 game-asset copyright tags on their file pages. Links ship without those assets. When an eligible file’s license is verified, fetch it only when visible, retain file-level attribution, and link to its source and license.
