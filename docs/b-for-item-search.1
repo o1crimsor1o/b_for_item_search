@@ -1,4 +1,4 @@
-.TH B-FOR-ITEM-SEARCH 1 2026-11-29 "b-for-item-search 0.9.0" "B for Item Search"
+.TH B-FOR-ITEM-SEARCH 1 2026-11-29 "b-for-item-search 0.10.0" "B for Item Search"
 .SH NAME
 b-for-item-search \- B for Item Search: compare Fallout\~76 inventories across characters
 .SH SYNOPSIS
@@ -100,9 +100,16 @@ The remembered folder (normally under
 The settings also remember a manually selected dump source.
 .SH IMPORT
 Press Refresh to import the current Invent-O-Matic dump from Steam.
-Use Pick file for a manual source or Auto-detect to restore Steam detection.
+Use Choose source file to set the exact dump path or Auto-detect to see the Steam candidate.
+Refresh shows the path it used.
 An import saves a CRLF snapshot in the chosen folder.
 Conflicting or empty replacements require confirmation.
+.SH BRAHMIN ANIMATION
+The two-headed brahmin in the header walks back and forth while you browse and takes quicker steps during Refresh.
+Turn off
+.B Animate the header brahmin
+in F1 Help to keep it still.
+The app also honors the system reduced-motion preference.
 .SH SECURITY
 The program reads saved dumps in the chosen folder and can read extractor output on Refresh.
 .IP \(bu 2
@@ -113,7 +120,7 @@ and
 files directly inside that folder.
 It does not look in subfolders or follow symbolic links, and it skips files over 32\~MB and anything past the 100 newest.
 .IP \(bu 2
-The folder is picked in a native dialog handled by the program itself.
+The program uses native dialogs to select folders, source files and export destinations.
 The window's web page cannot name a path.
 .IP \(bu 2
 The window may call only the program's explicitly permitted commands.

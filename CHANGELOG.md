@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0
+
+- Give the two-headed brahmin room to walk back and forth in the header, with quicker steps during Refresh and a motion toggle in F1 Help.
+
 ## 0.9.0
 
 - Show the Steam dump candidate, the path Refresh used, or the remembered manual source.

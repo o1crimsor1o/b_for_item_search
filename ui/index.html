@@ -14,7 +14,30 @@
       <h1>B for <span>Item Search</span></h1>
       <p>What every character has right now, from your Invent-O-Matic dumps</p>
     </div>
-    <img class="silhouette" src="brand/silhouette.png" alt="" width="120" height="70">
+    <div id="header-brahmin" class="brahmin-track" aria-hidden="true">
+      <div class="brahmin-travel">
+        <svg class="header-brahmin" viewBox="0 0 96 54" width="100" height="56" focusable="false">
+          <g class="brahmin-body" fill="#9a5c72" stroke="#f4a3be" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path class="brahmin-tail" fill="none" d="M22 24Q9 21 9 35l-4 5"/>
+            <path class="brahmin-leg brahmin-leg-a" fill="#5b1e3c" d="M35 33l1 13h6l1-12"/>
+            <path class="brahmin-leg brahmin-leg-b" d="M45 35l1 12h6l3-14"/>
+            <path class="brahmin-leg brahmin-leg-b" d="M23 34l-3 13h6l6-12"/>
+            <path class="brahmin-leg brahmin-leg-a" d="M56 33l4 14h6l-1-16"/>
+            <path d="M19 27c0-9 8-14 24-14 12 0 18 3 24 9l-3 12c-10 6-28 7-41 2-3-2-4-5-4-9Z"/>
+            <g class="brahmin-head brahmin-head-back">
+              <path d="M58 22 67 9l9 1 4 5 8 2v6l-11 3-9-4-5 9"/>
+              <path d="M72 9 69 4m10 9 3-5"/>
+              <path stroke="#2b0f1c" stroke-width="2" d="M77 17h1"/>
+            </g>
+            <g class="brahmin-head brahmin-head-front">
+              <path d="M63 31 71 22l9 2 3 5 8 2-1 6-10 2-8-4-7 3"/>
+              <path d="M75 23l-1-5m8 8 3-4"/>
+              <path stroke="#2b0f1c" stroke-width="2" d="M79 31h1"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
     <div class="folder">
       <span id="folder-path" class="folder-path">No folder chosen</span>
       <div class="folder-actions">
@@ -29,7 +52,6 @@
 
   <p id="source-path" class="source-path" role="status"></p>
   <div class="import-feedback">
-    <img id="import-brahmin" src="brand/refresh-brahmin.svg" alt="" width="48" height="27" hidden>
     <p id="import-status" role="status"></p>
   </div>
   <dialog id="confirm-import" class="help" aria-labelledby="confirm-import-message">
@@ -124,7 +146,7 @@
           <li>Copy each character's file into one folder under its own name, for example <code>Main.ini</code> and
             <code>Mule.ini</code>. Files ending in <code>.json</code> are read too.</li>
           <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
-          <li>After extraction, press <b>Refresh</b> to import. Use <b>Choose source file</b> if Steam detection cannot find the dump.</li>
+          <li>After extraction, press <b>Refresh</b> to import. Use <b>Auto-detect</b> to see the Steam candidate or <b>Choose source file</b> to set the exact path. Refresh shows the path it used.</li>
         </ol>
         <p>An imported snapshot takes precedence over manually copied dumps for the same character. Files that can't be read
           are skipped and listed in a warning.</p>
@@ -157,7 +179,9 @@
       </section>
 
       <section>
-        <label><input id="animate-refresh" type="checkbox" checked> Show the refresh animation</label>
+        <h3>Brahmin animation</h3>
+        <label><input id="animate-brahmin" type="checkbox" checked> Animate the header brahmin</label>
+        <p>The two-headed brahmin walks back and forth in the header and takes quicker steps during Refresh. It stays still with reduced motion enabled.</p>
         <h3>What it can touch</h3>
         <p>Item Search reads dumps directly inside the folder you choose. Your inventory stays local. Exports are saved to the file you choose. On Refresh,
           it reads the selected or detected extractor output and saves a snapshot in the chosen folder. Conflicting

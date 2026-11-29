@@ -102,7 +102,7 @@ function rememberView() {
     legendaryOnly: el.legendaryOnly.checked,
     location: state.location,
     sort: state.sort,
-    animate: document.getElementById("animate-refresh").checked,
+    animate: document.getElementById("animate-brahmin").checked,
   };
   try {
     localStorage.setItem("inventory-view", JSON.stringify(savedView));
@@ -619,10 +619,23 @@ selectView(activeView);
 
 el.choose.addEventListener("click", chooseFolder);
 const importStatus = document.getElementById("import-status");
-const animateRefresh = document.getElementById("animate-refresh");
-animateRefresh.checked = savedView.animate !== false;
-animateRefresh.addEventListener("change", rememberView);
-const refreshBrahmin = document.getElementById("import-brahmin");
+const animateBrahmin = document.getElementById("animate-brahmin");
+const headerBrahmin = document.getElementById("header-brahmin");
+
+function updateBrahminMotion() {
+  headerBrahmin.classList.toggle("animate", animateBrahmin.checked);
+  headerBrahmin.classList.toggle("paused", document.hidden || !document.hasFocus());
+}
+
+animateBrahmin.checked = savedView.animate !== false;
+animateBrahmin.addEventListener("change", () => {
+  updateBrahminMotion();
+  rememberView();
+});
+window.addEventListener("blur", updateBrahminMotion);
+window.addEventListener("focus", updateBrahminMotion);
+document.addEventListener("visibilitychange", updateBrahminMotion);
+updateBrahminMotion();
 const confirmImport = document.getElementById("confirm-import");
 const pickSource = document.getElementById("pick-source");
 const autoSource = document.getElementById("auto-source");
@@ -670,18 +683,19 @@ async function setSource(clear) {
 async function refresh() {
   if (!state.folder || importing || choosingSource || state.loading) return;
   importing = true;
-  refreshBrahmin.hidden = !animateRefresh.checked || document.hidden || !document.hasFocus();
+  headerBrahmin.classList.add("walking");
   for (const button of [el.refresh, el.choose, pickSource, autoSource]) button.disabled = true;
   importNotice("Checking for an inventory dump…");
   try {
     let result = await invoke("refresh_inventory", { confirmation: null, cancel: false });
-    refreshBrahmin.hidden = true;
     showSource(result.source, true, true);
     if (result.status === "confirm") {
+      headerBrahmin.classList.remove("walking");
       document.getElementById("confirm-import-message").textContent = result.message;
       confirmImport.returnValue = "cancel";
       confirmImport.showModal();
       await new Promise(resolve => confirmImport.addEventListener("close", resolve, { once: true }));
+      headerBrahmin.classList.add("walking");
       result = await invoke("refresh_inventory", {
         confirmation: result.id,
         cancel: confirmImport.returnValue !== "overwrite",
@@ -694,16 +708,12 @@ async function refresh() {
     importNotice(String(err));
   } finally {
     importing = false;
-    refreshBrahmin.hidden = true;
+    headerBrahmin.classList.remove("walking");
     for (const button of [el.choose, pickSource, autoSource]) button.disabled = false;
     el.refresh.disabled = !state.folder;
   }
 }
 
-window.addEventListener("blur", () => { refreshBrahmin.hidden = true; });
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) refreshBrahmin.hidden = true;
-});
 el.refresh.addEventListener("click", refresh);
 pickSource.addEventListener("click", () => setSource(false));
 autoSource.addEventListener("click", () => setSource(true));
