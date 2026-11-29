@@ -65,10 +65,49 @@ pub fn parse(source: &str, comments: bool) -> Result<Value, String> {
     crate::import::parse(&mask(source, comments)?).map_err(|error| error.to_string())
 }
 
+enum Patch {
+    Value(Value),
+    Object(BTreeMap<String, Patch>),
+}
+
+fn insert(fields: &mut BTreeMap<String, Patch>, path: &str, value: Value) {
+    if let Some((name, rest)) = path.split_once('.') {
+        let parent = fields
+            .entry(name.into())
+            .or_insert_with(|| Patch::Object(BTreeMap::new()));
+        if let Patch::Object(children) = parent {
+            insert(children, rest, value);
+        }
+    } else {
+        fields.insert(path.into(), Patch::Value(value));
+    }
+}
+
+fn render_patch(patch: Patch, source: &str, comments: bool) -> Result<String, String> {
+    match patch {
+        Patch::Value(value) => Ok(value.to_string()),
+        Patch::Object(children) => edit_object(source, comments, children),
+    }
+}
+
 pub fn edit(
     source: &str,
     comments: bool,
-    mut changes: BTreeMap<String, Value>,
+    changes: BTreeMap<String, Value>,
+) -> Result<String, String> {
+    let mut fields = BTreeMap::new();
+    for (path, value) in changes {
+        insert(&mut fields, &path, value);
+    }
+    let result = edit_object(source, comments, fields)?;
+    let result = result.replace("\r\n", "\n").replace('\r', "\n");
+    Ok(result.trim_end_matches('\n').replace('\n', "\r\n") + "\r\n")
+}
+
+fn edit_object(
+    source: &str,
+    comments: bool,
+    mut changes: BTreeMap<String, Patch>,
 ) -> Result<String, String> {
     let bytes = mask(source, comments)?;
     let skip = |mut i: usize| {
@@ -81,6 +120,9 @@ pub fn edit(
     // The caller already parsed a validated top-level object. JSON value
     // boundaries come from serde, so nested objects and strings are handled.
     let opening = skip(0);
+    if bytes[opening] != b'{' {
+        return Err("Expected a configuration object".into());
+    }
     let mut insertion = opening + 1;
     let mut cursor = skip(insertion);
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
@@ -95,7 +137,10 @@ pub fn edit(
             .map_err(|e| e.to_string())?;
         insertion = start + stream.byte_offset();
         if let Some(value) = changes.remove(&key) {
-            edits.push((start..insertion, value.to_string()));
+            edits.push((
+                start..insertion,
+                render_patch(value, &source[start..insertion], comments)?,
+            ));
         }
         cursor = skip(insertion);
         if bytes[cursor] == b',' {
@@ -112,6 +157,7 @@ pub fn edit(
             if index != 0 {
                 added.push(',');
             }
+            let value = render_patch(value, "{}", comments)?;
             added.push_str(&format!("\n  {}: {value}", Value::String(key)));
         }
         added.push('\n');
@@ -121,6 +167,5 @@ pub fn edit(
     for (range, replacement) in edits.into_iter().rev() {
         result.replace_range(range, &replacement);
     }
-    let result = result.replace("\r\n", "\n").replace('\r', "\n");
-    Ok(result.trim_end_matches('\n').replace('\n', "\r\n") + "\r\n")
+    Ok(result)
 }

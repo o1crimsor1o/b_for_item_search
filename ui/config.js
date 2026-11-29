@@ -17,8 +17,12 @@
   let busy = false;
   let openedMod = gameMod.value;
 
+  function differs({ read, field }) {
+    return JSON.stringify(read()) !== JSON.stringify(field.value);
+  }
+
   function dirty() {
-    return [...options.values()].some(({ read, field }) => JSON.stringify(read()) !== JSON.stringify(field.value));
+    return [...options.values()].some(differs);
   }
 
   function updateButtons() {
@@ -36,6 +40,9 @@
   }
 
   function mapControl(field, container) {
+    const quantityMap = field.kind === "quantityMap";
+    const listMap = field.kind === "listMap";
+    const valueKind = quantityMap ? "integer" : listMap ? "list" : "text";
     const group = document.createElement("fieldset");
     const legend = document.createElement("legend");
     legend.textContent = field.label;
@@ -54,7 +61,7 @@
       name.type = "text";
       name.value = key;
       name.addEventListener("input", changed);
-      label.append("Mapping name", name);
+      label.append(quantityMap ? "Match pattern" : "Mapping name", name);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "btn";
@@ -67,8 +74,10 @@
       });
       row.append(label, remove);
       const entry = control({
-        kind: field.kind === "listMap" ? "list" : "text",
-        label: field.kind === "listMap" ? "Paths" : "Value",
+        kind: valueKind,
+        label: quantityMap ? "Quantity" : listMap ? "Paths" : "Value",
+        minimum: quantityMap ? 1 : null,
+        maximum: quantityMap ? 255 : null,
       }, row);
       entry.write(value);
       rows.append(row);
@@ -77,28 +86,38 @@
     }
 
     add.addEventListener("click", () => {
-      append("", field.kind === "listMap" ? [] : "").focus();
+      append("", quantityMap ? 1 : listMap ? [] : "").focus();
       changed();
     });
     group.append(legend, rows, add);
     container.append(group);
     return {
-      read: () => Object.fromEntries([...entries.values()].map(({ name, entry }) => [name.value, entry.read()])),
+      read: () => {
+        const pairs = [...entries.values()].map(({ name, entry }) => [name.value, entry.read()]);
+        return quantityMap ? pairs : Object.fromEntries(pairs);
+      },
       write: value => {
         rows.replaceChildren();
         entries.clear();
-        for (const [key, entry] of Object.entries(value)) append(key, entry);
+        for (const [key, entry] of (quantityMap ? value : Object.entries(value))) append(key, entry);
       },
       validate: () => {
         const names = [...entries.values()].map(({ name }) => name.value);
         if (names.some(name => !name.trim())) throw Error(`${field.label} needs a name for each mapping.`);
         if (new Set(names).size !== names.length) throw Error(`${field.label} contains duplicate mapping names.`);
+        for (const { name, entry } of entries.values()) {
+          if (quantityMap) {
+            try { new RegExp(name.value, "i"); }
+            catch { throw Error(`Invalid match pattern in ${field.label}: ${name.value}`); }
+          }
+          entry.validate?.();
+        }
       },
     };
   }
 
   function control(field, container) {
-    if (field.kind === "textMap" || field.kind === "listMap") return mapControl(field, container);
+    if (["textMap", "listMap", "quantityMap"].includes(field.kind)) return mapControl(field, container);
     if (field.kind === "list") {
       const list = document.createElement("fieldset");
       const legend = document.createElement("legend");
@@ -135,15 +154,43 @@
     }
     const label = document.createElement("label");
     const toggle = field.kind === "toggle";
-    const input = document.createElement(toggle ? "input" : "textarea");
+    const numeric = ["integer", "number"].includes(field.kind);
+    const alignment = field.kind === "alignment";
+    const color = field.kind === "color";
+    const input = document.createElement(alignment ? "select" : toggle || numeric || color ? "input" : "textarea");
+    let originalColor;
+    if (alignment) {
+      for (const value of ["left", "center", "right"]) input.append(new Option(value, value));
+    }
+    if (color) input.placeholder = "0xRRGGBB";
     if (toggle) input.type = "checkbox";
-    else input.rows = 2;
+    else if (numeric) {
+      input.type = "number";
+      input.step = field.kind === "number" ? "any" : "1";
+      if (field.minimum != null) input.min = field.minimum;
+      if (field.maximum != null) input.max = field.maximum;
+      input.required = true;
+    } else if (!alignment && !color) input.rows = 2;
     input.addEventListener("input", changed);
     label.append(toggle ? input : field.label, toggle ? field.label : input);
     container.append(label);
     return {
-      read: () => toggle ? input.checked : input.value,
-      write: value => { if (toggle) input.checked = value; else input.value = value; },
+      read: () => {
+        if (toggle) return input.checked;
+        if (numeric) return input.valueAsNumber;
+        return color && input.value === String(originalColor) ? originalColor : input.value;
+      },
+      validate: () => {
+        if (numeric && !input.validity.valid) throw Error(`Enter a valid number for ${field.label}.`);
+        if (color && (!/^(?:0x[0-9a-f]{1,6}|[0-9]+)$/i.test(input.value) || Number(input.value) > 0xffffff)) {
+          throw Error(`Enter an RGB color for ${field.label}, such as 0xf4ca5b.`);
+        }
+      },
+      write: value => {
+        if (toggle) input.checked = value;
+        else input.value = value;
+        if (color) originalColor = value;
+      },
     };
   }
 
@@ -161,8 +208,17 @@
     path.hidden = false;
     const controls = document.createElement("div");
     controls.className = "config-controls";
+    const groups = new Map();
     for (const field of config.fields) {
-      const editor = control(field, controls);
+      if (field.group && !groups.has(field.group)) {
+        const group = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = field.group;
+        group.append(summary);
+        controls.append(group);
+        groups.set(field.group, group);
+      }
+      const editor = control(field, groups.get(field.group) ?? controls);
       editor.write(field.value);
       options.set(field.key, { field, ...editor });
     }
@@ -217,7 +273,9 @@
   reviewButton.addEventListener("click", () => {
     run(async () => {
       for (const option of options.values()) option.validate?.();
-      const changes = Object.fromEntries([...options].map(([key, { read }]) => [key, read()]));
+      const changes = Object.fromEntries(
+        [...options].filter(([, option]) => differs(option)).map(([key, { read }]) => [key, read()]),
+      );
       const result = await invoke("preview_mod_config", { changes });
       byId("config-before").textContent = result.before;
       byId("config-after").textContent = result.after;
