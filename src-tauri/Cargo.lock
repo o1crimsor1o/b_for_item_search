@@ -1555,14 +1555,18 @@ dependencies = [
 
 [[package]]
 name = "inventory-viewer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tempfile",
+ "time",
+ "uuid",
 ]
 
 [[package]]

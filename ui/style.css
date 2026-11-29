@@ -358,3 +358,22 @@ td.total .count { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.import-feedback {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-inline: 1rem;
+}
+
+#import-status { margin: 0; }
+#import-status:not(:empty) { margin-block: .45rem; }
+
+#import-brahmin:not([hidden]) { animation: brahmin-step 750ms ease-in-out infinite; }
+@keyframes brahmin-step {
+  50% { transform: translateY(-2px) rotate(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #import-brahmin:not([hidden]) { animation: none; }
+}

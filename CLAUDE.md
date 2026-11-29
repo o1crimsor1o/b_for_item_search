@@ -62,8 +62,8 @@ No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui
   - `model.rs`: serde input/output types. Parsing is deliberately lenient (bad scalars become `None`, bad array entries are dropped).
   - `types.rs`: `filterFlag` bitmask to `ItemType`, ported from the mod's `ItemTypes.as`.
   - `mod.rs`: folder scan, then `build_comparison`. The tests live in `tests.rs`.
-- `src-tauri/src/commands.rs`: the entire IPC surface (`current_folder`, `pick_folder`, `load_inventory`).
-- `src-tauri/src/settings.rs`: remembers the chosen folder in the app config dir. This is the only file the app writes.
+- `src-tauri/src/commands.rs`: the explicitly permitted IPC surface.
+- `src-tauri/src/settings.rs`: persists the folder and manual source in the app config directory.
 - `ui/app.js`: all filtering, sorting and rendering happen client-side on the `Comparison` JSON.
 
 ### Dump format facts (verified against real dumps)
@@ -73,6 +73,18 @@ No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui
 - Legendary effects are in `ItemCardEntries[text=="DESC"].value`, one per line, with `¬`/`§` suffix markers.
 - 4-star legendary mods carry their stars as a `¬¬¬¬ ` name prefix (`isLegendary` false, `numLegendaryStars` 0). `split_star_markers` turns that into stars.
 - Rows are grouped by name + type. For legendaries, stars, item level and effects are added to the key.
+
+## Refresh import
+
+Windows and Linux share validation, storage, confirmation, and the same UI. Steam discovery supplies
+platform-specific roots. Startup and folder selection load saved data. Refresh alone imports one snapshot
+per case-insensitive character name. Exact names from the same source refresh silently unless the new
+inventory is empty. Conflicts offer Overwrite and Cancel. The source stays read-only and settings and
+managed snapshots use CRLF.
+
+Use rustup with the pinned toolchain. Version bumps are coordinated across the Cargo manifest and lock,
+Tauri config, Arch recipe, and man page. Update the changelog, open a development-to-main PR, and tag
+the release after merge.
 
 ## Security model (keep it intact)
 
@@ -93,3 +105,17 @@ Work on `development`. Changes reach `main` only through PRs.
 
 There's no CI, on purpose. The repo is private, and GitHub Actions minutes cost the owner money. Don't add GitHub
 Actions workflows or any other paid service. Run fmt, clippy and the tests locally before opening a PR.
+
+The original refresh brahmin is drawn directly in `ui/brand/refresh-brahmin.svg` using the side-view silhouette and palette shared by the sibling B for Brahmin and F76 Manager projects.
+The webview animates it in CSS and stops the animation when reduced motion is requested
+or when the window loses focus.
+
+### Import parity smoke test
+
+Run on Linux and native Windows with synthetic dumps.
+
+1. Start the app and choose a saved folder. Check that both actions display existing data without writing a dump.
+2. Refresh with both Steam candidates present. Check that the newer valid file wins, Data wins a tie, and an invalid preferred file falls back to the valid candidate.
+3. Pick a source using the native dialog, refresh via F5, and verify the saved notice and character level. Select Auto-detect and confirm Steam discovery resumes on the next Refresh.
+4. Refresh the same source unchanged, then change its contents. Verify the skip and silent update respectively. Import a case-only or empty replacement, checking Cancel and Overwrite and comparing the other character's file.
+5. Inspect the saved file for CRLF. Check the refresh artwork, animation preference, and static reduced-motion pose.

@@ -20,10 +20,24 @@
       <div class="folder-actions">
         <button id="open-help" class="btn" type="button"><kbd>F1)</kbd> Help</button>
         <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O)</kbd> Choose folder</button>
+        <button id="pick-source" class="btn" type="button">Pick file</button>
+        <button id="auto-source" class="btn" type="button">Auto-detect</button>
         <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5)</kbd> Refresh</button>
       </div>
     </div>
   </header>
+
+  <div class="import-feedback">
+    <img id="import-brahmin" src="brand/refresh-brahmin.svg" alt="" width="48" height="27" hidden>
+    <p id="import-status" role="status"></p>
+  </div>
+  <dialog id="confirm-import" class="help" aria-labelledby="confirm-import-message">
+    <p id="confirm-import-message"></p>
+    <form method="dialog">
+      <button class="btn" value="cancel" autofocus>Cancel</button>
+      <button class="btn" value="overwrite">Overwrite</button>
+    </form>
+  </dialog>
 
   <main>
     <section class="toolbar" aria-label="Filters">
@@ -89,7 +103,7 @@
           <li>Copy each character's file into one folder under its own name, for example <code>Main.ini</code> and
             <code>Mule.ini</code>. Files ending in <code>.json</code> are read too.</li>
           <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
-          <li>After a new dump, overwrite that character's file and press <b>Refresh</b>.</li>
+          <li>After extraction, press <b>Refresh</b> to import. Use <b>Pick file</b> if Steam detection cannot find the dump.</li>
         </ol>
         <p>If a character appears in more than one file, the most recently saved file wins. Files that can't be read
           are skipped and listed in a warning.</p>
@@ -118,9 +132,10 @@
       </section>
 
       <section>
+        <label><input id="animate-refresh" type="checkbox" checked> Show the refresh animation</label>
         <h3>What it can touch</h3>
         <p>Item Search only reads <code>.json</code> and <code>.ini</code> files directly inside the folder you choose.
-          It doesn't open subfolders or follow links, and it never connects to the internet. The only file it writes is
+          It doesn't open subfolders or follow links, and it never connects to the internet. It saves approved imports in the chosen folder and stores
           the setting that remembers your folder:</p>
         <ul>
           <li>Windows: <code>%APPDATA%\io.github.o1crimsor1o.inventoryviewer\settings.json</code></li>

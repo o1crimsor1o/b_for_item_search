@@ -14,6 +14,8 @@ use super::types::ItemType;
 
 #[derive(Debug, Deserialize)]
 pub struct Dump {
+    #[serde(rename = "_inventoryViewerImport", default)]
+    pub import_metadata: Option<Value>,
     #[serde(rename = "characterInventories")]
     pub character_inventories: BTreeMap<String, CharacterInventory>,
 }
