@@ -99,12 +99,12 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 2. **Collect the dumps.** Copy each character's file into one folder and give each copy its own name, for example
    `Main.ini` and `Mule.ini`. `.json` files work too.
 3. **Open the folder.** In Item Search, press **Choose folder** and pick that folder. It's remembered next time.
-4. **Refresh after a new dump.** Overwrite that character's file, then press **Refresh**.
+4. **Refresh after a new dump.** Press **Refresh** to import your current dump. Use **Pick file** for a manual source and **Auto-detect** to return to Steam detection.
 
 | Key | Does |
 |---|---|
 | <kbd>F1</kbd> | Help, the in-app version of the man page |
-| <kbd>F5</kbd> | Refresh: read the folder again |
+| <kbd>F5</kbd> | Refresh: import the current dump and reload the folder |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Choose folder |
 | <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | Jump to search |
 | <kbd>Esc</kbd> | Clear the search, or close help |
@@ -115,14 +115,13 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 ## Security
 
-Item Search reads one folder and nothing else:
+Item Search reads your saved dump folder and the selected or detected extractor output.
 
-- **Read-only.** It reads only `.json` and `.ini` files that sit directly in the folder you picked. It doesn't look
-  in subfolders or follow symlinks, and it skips files over 32 MB and anything past the 100 newest. The only file it
-  writes is its own setting that remembers the folder.
+- **Local files.** It reads only `.json` and `.ini` files that sit directly in the folder you picked. It doesn't look
+  in subfolders or follow symlinks, and it skips files over 32 MB and anything past the 100 newest. Refresh validates the source and saves a CRLF snapshot in the chosen folder. It asks before replacing a conflicting record or replacing an inventory with an empty dump.
 - **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
   web page never passes a path. It can only ask for "the folder you chose".
-- **Deny by default.** The page may call exactly three of the app's own commands. It has no access to the filesystem,
+- **Deny by default.** The page may call only the app's explicitly permitted commands. It has no access to the filesystem,
   shell, network, HTTP or dialog plugins. A strict Content Security Policy blocks remote content, inline scripts and
   `eval`.
 - **Dump data is untrusted.** Item names and effects are always shown as plain text, never interpreted as HTML.

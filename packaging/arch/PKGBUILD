@@ -5,7 +5,7 @@
 
 pkgname=b-for-item-search-git
 _repo=b_for_item_search
-pkgver=0.1.0.r0.g0000000
+pkgver=0.2.0.r0.g0000000
 pkgrel=1
 pkgdesc='B for Brahmin Item Search: compare Fallout 76 inventories across characters from Invent-O-Matic dumps'
 arch=('x86_64')
@@ -13,7 +13,7 @@ url='https://github.com/o1crimsor1o/b_for_item_search'
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'gdk-pixbuf2' 'cairo' 'libsoup3' 'dbus' 'gcc-libs' 'glibc'
          'hicolor-icon-theme')
-makedepends=('git' 'cargo' 'cargo-tauri')
+makedepends=('git' 'rustup' 'cargo-tauri')
 provides=('b-for-item-search')
 conflicts=('b-for-item-search')
 source=("$_repo::git+ssh://git@github.com/o1crimsor1o/$_repo.git#branch=main")
@@ -28,19 +28,16 @@ pkgver() {
 
 prepare() {
   cd "$_repo/src-tauri"
-  export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
   cd "$_repo"
-  export RUSTUP_TOOLCHAIN=stable
   make CARGO_ARGS=--frozen
 }
 
 check() {
   cd "$_repo/src-tauri"
-  export RUSTUP_TOOLCHAIN=stable
   cargo test --frozen
 }
 

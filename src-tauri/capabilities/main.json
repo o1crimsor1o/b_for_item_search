@@ -1,11 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The only permissions the UI has: the app's own three commands. No core, fs, shell, http or dialog plugin permissions are granted to the webview.",
+  "description": "The only permissions the UI has: the app's own commands. No core, fs, shell, http or dialog plugin permissions are granted to the webview.",
   "windows": ["main"],
   "permissions": [
     "allow-current-folder",
     "allow-pick-folder",
-    "allow-load-inventory"
+    "allow-load-inventory", "allow-pick-source", "allow-refresh-inventory"
   ]
 }

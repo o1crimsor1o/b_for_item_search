@@ -1,4 +1,4 @@
-.TH INVENTORY-VIEWER 1 2026-11-28 "inventory-viewer 0.1.0" "B for Brahmin"
+.TH INVENTORY-VIEWER 1 2026-11-28 "inventory-viewer 0.2.0" "B for Brahmin"
 .SH NAME
 inventory-viewer \- B for Brahmin Item Search: compare Fallout\~76 inventories across characters
 .SH SYNOPSIS
@@ -77,9 +77,14 @@ Clear the search, or close help.
 .I $XDG_CONFIG_HOME/io.github.o1crimsor1o.inventoryviewer/settings.json
 The remembered folder (normally under
 .IR ~/.config ).
-This is the only file the program writes.
+The settings also remember a manually selected dump source.
+.SH IMPORT
+Press Refresh to import the current Invent-O-Matic dump from Steam.
+Use Pick file for a manual source or Auto-detect to restore Steam detection.
+An import saves a CRLF snapshot in the chosen folder.
+Conflicting or empty replacements require confirmation.
 .SH SECURITY
-The program only reads the folder you choose:
+The program reads saved dumps in the chosen folder and can read extractor output on Refresh.
 .IP \(bu 2
 It reads only
 .I .json
@@ -91,7 +96,7 @@ It does not look in subfolders or follow symbolic links, and it skips files over
 The folder is picked in a native dialog handled by the program itself.
 The window's web page cannot name a path.
 .IP \(bu 2
-The window may call only the program's own three commands.
+The window may call only the program's explicitly permitted commands.
 It has no access to files, the shell or the network.
 .IP \(bu 2
 Item names and effects are shown as plain text and never interpreted as markup.

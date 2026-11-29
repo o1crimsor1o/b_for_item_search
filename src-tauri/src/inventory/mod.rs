@@ -204,8 +204,11 @@ enum Location {
 /// wins (ties broken by file name, so the result is deterministic).
 pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
     dumps.sort_by(|a, b| {
-        a.modified
-            .cmp(&b.modified)
+        a.dump
+            .import_metadata
+            .is_some()
+            .cmp(&b.dump.import_metadata.is_some())
+            .then_with(|| a.modified.cmp(&b.modified))
             .then_with(|| a.file_name.cmp(&b.file_name))
     });
 
@@ -224,18 +227,19 @@ pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
                 file: loaded.file_name.clone(),
                 updated_unix_ms,
             };
-            latest.insert(name, (summary, inventory));
+            latest.insert(name.to_lowercase(), (summary, inventory));
         }
     }
 
     let mut rows: BTreeMap<ItemKey, ItemRow> = BTreeMap::new();
     let mut characters = Vec::with_capacity(latest.len());
-    for (name, (summary, inventory)) in latest {
+    for (_, (summary, inventory)) in latest {
+        let name = &summary.name;
         for item in &inventory.player_inventory {
-            add_item(&mut rows, &name, item, Location::Inventory);
+            add_item(&mut rows, name, item, Location::Inventory);
         }
         for item in &inventory.stash_inventory {
-            add_item(&mut rows, &name, item, Location::Stash);
+            add_item(&mut rows, name, item, Location::Stash);
         }
         characters.push(summary);
     }

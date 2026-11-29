@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-refresh-inventory"
+description = "Enables the refresh_inventory command without any pre-configured scope."
+commands.allow = ["refresh_inventory"]
+
+[[permission]]
+identifier = "deny-refresh-inventory"
+description = "Denies the refresh_inventory command without any pre-configured scope."
+commands.deny = ["refresh_inventory"]

@@ -15,12 +15,14 @@ use crate::settings;
 
 pub struct AppState {
     folder: Mutex<Option<PathBuf>>,
+    pending: std::sync::Arc<Mutex<Option<PendingImport>>>,
 }
 
 impl AppState {
     pub fn new(folder: Option<PathBuf>) -> Self {
         Self {
             folder: Mutex::new(folder),
+            pending: Default::default(),
         }
     }
 
@@ -76,4 +78,122 @@ pub async fn load_inventory(state: State<'_, AppState>) -> Result<Comparison, St
     })
     .await
     .map_err(|err| format!("Loading failed: {err}"))?
+}
+
+#[derive(serde::Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum RefreshResult {
+    Ready { notice: Option<String> },
+    Confirm { id: String, message: String },
+}
+
+struct PendingImport {
+    id: String,
+    folder: PathBuf,
+    dump: crate::import::Prepared,
+    revision: String,
+}
+
+#[tauri::command]
+pub async fn pick_source(app: AppHandle, clear: bool) -> Result<Option<String>, String> {
+    if clear {
+        settings::save_source(&app, None)?;
+        return Ok(None);
+    }
+    let Some(source) = app
+        .dialog()
+        .file()
+        .add_filter("Inventory dump", &["ini", "json"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let source = source.into_path().map_err(|err| err.to_string())?;
+    settings::save_source(&app, Some(source.clone()))?;
+    Ok(Some(source.display().to_string()))
+}
+
+#[tauri::command]
+pub async fn refresh_inventory(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    confirmation: Option<String>,
+    cancel: bool,
+) -> Result<RefreshResult, String> {
+    use crate::import::{self, Import};
+
+    let folder = state.folder().ok_or("No folder selected")?;
+    let pending = state.pending.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut pending = pending.lock().map_err(|err| err.to_string())?;
+        let (dump, revision) = if let Some(id) = confirmation {
+            let request = pending
+                .take()
+                .filter(|request| request.id == id && request.folder == folder)
+                .ok_or("Import confirmation expired. Refresh again")?;
+            if cancel {
+                return Ok(RefreshResult::Ready { notice: None });
+            }
+            (request.dump, Some(request.revision))
+        } else {
+            *pending = None;
+            let (paths, manual) = match settings::load_source(&app) {
+                Some(path) => (vec![path], true),
+                None => (crate::steam::candidates(), false),
+            };
+            if paths.is_empty() {
+                return Ok(RefreshResult::Ready {
+                    notice: Some(
+                        "No Invent-O-Matic dump found. Use Pick file to select one.".into(),
+                    ),
+                });
+            }
+            let (records, _) = inventory::read_dumps(&folder, &Limits::default())
+                .map_err(|err| err.to_string())?;
+            let mut error = String::new();
+            let mut prepared = None;
+            for path in paths {
+                if import::source_is_unchanged(&records, &path) {
+                    return Ok(RefreshResult::Ready {
+                        notice: Some("Dump is unchanged.".into()),
+                    });
+                }
+                match import::prepare(&path) {
+                    Ok(dump) => {
+                        prepared = Some(dump);
+                        break;
+                    }
+                    Err(err) => error = format!("Could not import {}: {err}", path.display()),
+                }
+            }
+            let dump = prepared.ok_or_else(|| {
+                if manual {
+                    error.clone()
+                } else {
+                    format!("{error}. Try Pick file.")
+                }
+            })?;
+            (dump, None)
+        };
+        match import::apply(&folder, &dump, revision.as_deref())? {
+            Import::Unchanged => Ok(RefreshResult::Ready {
+                notice: Some("Dump is unchanged.".into()),
+            }),
+            Import::Saved(notice) => Ok(RefreshResult::Ready {
+                notice: Some(notice),
+            }),
+            Import::Confirm { revision, message } => {
+                let id = uuid::Uuid::new_v4().to_string();
+                *pending = Some(PendingImport {
+                    id: id.clone(),
+                    folder,
+                    dump,
+                    revision,
+                });
+                Ok(RefreshResult::Confirm { id, message })
+            }
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }

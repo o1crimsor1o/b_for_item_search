@@ -1,4 +1,10 @@
-const COMMANDS: &[&str] = &["current_folder", "pick_folder", "load_inventory"];
+const COMMANDS: &[&str] = &[
+    "current_folder",
+    "pick_folder",
+    "load_inventory",
+    "pick_source",
+    "refresh_inventory",
+];
 
 fn main() {
     // Declaring an app manifest makes every app command deny-by-default; each

@@ -48,6 +48,40 @@ const el = {
   closeHelp: document.getElementById("close-help"),
 };
 
+let savedView = {};
+try {
+  savedView = JSON.parse(localStorage.getItem("inventory-view") ?? "{}") ?? {};
+} catch {
+  // The comparison still works when the webview cannot persist preferences.
+}
+el.search.value = typeof savedView.search === "string" ? savedView.search : "";
+el.sharedOnly.checked = savedView.sharedOnly === true;
+el.legendaryOnly.checked = savedView.legendaryOnly === true;
+if (["both", "inventory", "stash"].includes(savedView.location)) state.location = savedView.location;
+for (const button of el.locationButtons) {
+  button.setAttribute("aria-checked", String(button.dataset.location === state.location));
+}
+if (typeof savedView.sort?.key === "string" && [1, -1].includes(savedView.sort.dir)) {
+  state.sort = savedView.sort;
+}
+
+function rememberView() {
+  savedView = {
+    search: el.search.value,
+    type: el.typeFilter.value,
+    sharedOnly: el.sharedOnly.checked,
+    legendaryOnly: el.legendaryOnly.checked,
+    location: state.location,
+    sort: state.sort,
+    animate: document.getElementById("animate-refresh").checked,
+  };
+  try {
+    localStorage.setItem("inventory-view", JSON.stringify(savedView));
+  } catch {
+    // Storage is optional.
+  }
+}
+
 function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -135,7 +169,7 @@ function showMessage(text, isError, withButton) {
 }
 
 function populateTypeFilter() {
-  const current = el.typeFilter.value;
+  const current = savedView.type ?? el.typeFilter.value;
   const present = [...new Set(state.data.items.map((item) => item.itemType))];
   present.sort((a, b) => (TYPE_LABELS[a] ?? a).localeCompare(TYPE_LABELS[b] ?? b));
   const options = [new Option("All types", "")];
@@ -216,6 +250,7 @@ function headerCell(label, key, numeric) {
     } else {
       state.sort = { key, dir: numeric ? -1 : 1 };
     }
+    rememberView();
     renderTable();
   });
   th.append(button);
@@ -290,7 +325,7 @@ function render() {
     el.table.hidden = true;
     el.itemCount.textContent = "";
     showMessage(
-      "No dumps found in this folder. Run Invent-O-Matic at your stash box, copy the file it writes (.ini or .json) here, then press Refresh.",
+      "No dumps found in this folder. Run Invent-O-Matic at your stash box, then press Refresh. Use Pick file if Steam detection cannot find the dump.",
     );
     return;
   }
@@ -301,24 +336,95 @@ function render() {
 
 let searchTimer;
 el.search.addEventListener("input", () => {
+  rememberView();
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => state.data && renderTable(), 120);
 });
 
 for (const control of [el.typeFilter, el.sharedOnly, el.legendaryOnly]) {
-  control.addEventListener("change", () => state.data && state.data.characters.length && renderTable());
+  control.addEventListener("change", () => {
+    rememberView();
+    if (state.data?.characters.length) renderTable();
+  });
 }
 
 for (const button of el.locationButtons) {
   button.addEventListener("click", () => {
     state.location = button.dataset.location;
+    rememberView();
     for (const b of el.locationButtons) b.setAttribute("aria-checked", String(b === button));
     if (state.data && state.data.characters.length) renderTable();
   });
 }
 
 el.choose.addEventListener("click", chooseFolder);
-el.refresh.addEventListener("click", load);
+const importStatus = document.getElementById("import-status");
+const animateRefresh = document.getElementById("animate-refresh");
+animateRefresh.checked = savedView.animate !== false;
+animateRefresh.addEventListener("change", rememberView);
+const refreshBrahmin = document.getElementById("import-brahmin");
+const confirmImport = document.getElementById("confirm-import");
+const pickSource = document.getElementById("pick-source");
+const autoSource = document.getElementById("auto-source");
+let importing = false;
+let noticeTimer;
+
+function importNotice(message) {
+  clearTimeout(noticeTimer);
+  importStatus.textContent = message ?? "";
+  if (message?.startsWith("Saved ")) {
+    noticeTimer = setTimeout(() => { importStatus.textContent = ""; }, 5000);
+  }
+}
+
+async function setSource(clear) {
+  try {
+    const path = await invoke("pick_source", { clear });
+    if (clear || path) importNotice(path ? "Source selected. Press Refresh to import." : "Steam auto-detection enabled.");
+  } catch (err) {
+    importNotice(String(err));
+  }
+}
+
+async function refresh() {
+  if (!state.folder || importing || state.loading) return;
+  importing = true;
+  refreshBrahmin.hidden = !animateRefresh.checked || document.hidden || !document.hasFocus();
+  for (const button of [el.refresh, el.choose, pickSource, autoSource]) button.disabled = true;
+  importNotice("Checking for an inventory dump…");
+  try {
+    let result = await invoke("refresh_inventory", { confirmation: null, cancel: false });
+    refreshBrahmin.hidden = true;
+    if (result.status === "confirm") {
+      document.getElementById("confirm-import-message").textContent = result.message;
+      confirmImport.returnValue = "cancel";
+      confirmImport.showModal();
+      await new Promise(resolve => confirmImport.addEventListener("close", resolve, { once: true }));
+      result = await invoke("refresh_inventory", {
+        confirmation: result.id,
+        cancel: confirmImport.returnValue !== "overwrite",
+      });
+    }
+    await load();
+    importNotice(result.notice);
+  } catch (err) {
+    await load();
+    importNotice(String(err));
+  } finally {
+    importing = false;
+    refreshBrahmin.hidden = true;
+    for (const button of [el.choose, pickSource, autoSource]) button.disabled = false;
+    el.refresh.disabled = !state.folder;
+  }
+}
+
+window.addEventListener("blur", () => { refreshBrahmin.hidden = true; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) refreshBrahmin.hidden = true;
+});
+el.refresh.addEventListener("click", refresh);
+pickSource.addEventListener("click", () => setSource(false));
+autoSource.addEventListener("click", () => setSource(true));
 
 function showHelp() {
   if (!el.help.open) el.help.showModal();
@@ -334,11 +440,11 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "F1") {
     event.preventDefault();
     showHelp();
-  } else if (el.help.open) {
+  } else if (el.help.open || confirmImport.open || importing) {
     return;
   } else if (event.key === "F5" || (event.ctrlKey && event.key.toLowerCase() === "r")) {
     event.preventDefault();
-    load();
+    refresh();
   } else if (event.ctrlKey && event.key.toLowerCase() === "o") {
     event.preventDefault();
     chooseFolder();
@@ -348,6 +454,7 @@ document.addEventListener("keydown", (event) => {
     el.search.select();
   } else if (event.key === "Escape" && document.activeElement === el.search) {
     el.search.value = "";
+    rememberView();
     if (state.data) renderTable();
   }
 });
