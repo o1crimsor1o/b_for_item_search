@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Add a Better Inventory editor with JSON preview, external-change detection, and timestamped backups.
+
 ## 0.4.0
 
 - Open verified Fallout Wiki item pages from an offline catalog.
