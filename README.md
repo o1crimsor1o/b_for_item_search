@@ -21,7 +21,7 @@
 
 | | |
 |---|---|
-| **One table, every character** | A column per character plus a total. Click any column header to sort by it. |
+| **Grouped inventory** | Expand category sections, see subtotals, and sort by name or quantity. |
 | **Inventory, stash or both** | Switch between them, and every count and total updates. In Both mode, a cell shows the inventory/stash split when an item is in both places. |
 | **Find things fast** | Search item names *and* legendary effects (`explosive`, `ammo capacity`). Filter by type, show only items held by 2+ characters, or only legendaries. |
 | **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
@@ -111,6 +111,8 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 > [!TIP]
 > Each character's dump only needs its own file name in the folder. When a character appears in more than one file,
 > a managed import takes precedence. Among older manually copied dumps, the most recently saved file wins.
+
+The Inventory tab remembers category visibility, collapsed sections, search, character filters, and sorting. The Characters tab shows each snapshot’s import or saved-file time.
 
 ## Security
 

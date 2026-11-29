@@ -115,6 +115,7 @@ pub struct CharacterSummary {
     pub level: Option<u64>,
     pub file: String,
     pub updated_unix_ms: Option<u64>,
+    pub managed: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

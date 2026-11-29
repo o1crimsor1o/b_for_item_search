@@ -1,4 +1,4 @@
-.TH INVENTORY-VIEWER 1 2026-11-28 "inventory-viewer 0.2.0" "B for Brahmin"
+.TH INVENTORY-VIEWER 1 2026-11-28 "inventory-viewer 0.3.0" "B for Brahmin"
 .SH NAME
 inventory-viewer \- B for Brahmin Item Search: compare Fallout\~76 inventories across characters
 .SH SYNOPSIS
@@ -6,7 +6,7 @@ inventory-viewer \- B for Brahmin Item Search: compare Fallout\~76 inventories a
 .SH DESCRIPTION
 .B inventory-viewer
 reads a folder of Invent-O-Matic-Stash dumps and shows every item's count per character,
-in inventory and in stash, in one table.
+in inventory and in stash, grouped by category.
 It shows what each character holds now and keeps no history.
 .PP
 The program takes no options.
@@ -55,7 +55,9 @@ Hides items only one character has.
 Hides everything that is not legendary.
 .TP
 .I Column headers
-Click one to sort by it, and click again to reverse the order.
+Use Sort to order items within each category.
+Use Categories to choose visible sections and Character to narrow the counts.
+The Characters tab shows each saved or imported snapshot and its timestamp.
 .PP
 Different rolls of the same legendary item are listed on separate rows, with stars, level and effects.
 .SH KEYS

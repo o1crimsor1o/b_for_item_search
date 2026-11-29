@@ -19,6 +19,20 @@ const TYPE_LABELS = {
   OTHER: "Other",
 };
 
+const CATEGORY_ORDER = [
+  "WEAPON", "ARMOR", "APPAREL", "FOOD_WATER", "AID", "BOBBLEHEADS", "MAGAZINES",
+  "MISC", "HOLO", "NOTES", "JUNK", "MODS", "AMMO", "OTHER",
+];
+const CATEGORY_LABELS = { ...TYPE_LABELS, BOBBLEHEADS: "Bobbleheads", MAGAZINES: "Magazines" };
+const MAGAZINE_SERIES = /^(astoundingly awesome tales|backwoodsman|grognak the barbarian|guns and bullets|live & love|scouts[’'] life|tales from the west virginia hills|tesla science|tumblers today|u\.s\. covert operations manual|unstoppables)\b/i;
+
+function categoryOf(item) {
+  if (!["AID", "NOTES", "MISC", "OTHER"].includes(item.itemType)) return item.itemType;
+  if (/^(?:vault[- ]tec\s+)?bobblehead\s*:/i.test(item.name)) return "BOBBLEHEADS";
+  if (MAGAZINE_SERIES.test(item.name)) return "MAGAZINES";
+  return item.itemType;
+}
+
 const state = {
   folder: null,
   data: null,
@@ -32,7 +46,11 @@ const el = {
   choose: document.getElementById("choose-folder"),
   refresh: document.getElementById("refresh"),
   search: document.getElementById("search"),
-  typeFilter: document.getElementById("type-filter"),
+  characterFilter: document.getElementById("character-filter"),
+  categories: document.getElementById("category-options"),
+  sections: document.getElementById("category-sections"),
+  sort: document.getElementById("item-sort"),
+  characterSort: document.getElementById("character-sort"),
   locationButtons: document.querySelectorAll(".segmented button"),
   sharedOnly: document.getElementById("shared-only"),
   legendaryOnly: document.getElementById("legendary-only"),
@@ -40,9 +58,6 @@ const el = {
   characters: document.getElementById("characters"),
   itemCount: document.getElementById("item-count"),
   empty: document.getElementById("empty"),
-  table: document.getElementById("items"),
-  head: document.getElementById("items-head"),
-  body: document.getElementById("items-body"),
   help: document.getElementById("help"),
   openHelp: document.getElementById("open-help"),
   closeHelp: document.getElementById("close-help"),
@@ -61,14 +76,25 @@ if (["both", "inventory", "stash"].includes(savedView.location)) state.location 
 for (const button of el.locationButtons) {
   button.setAttribute("aria-checked", String(button.dataset.location === state.location));
 }
-if (typeof savedView.sort?.key === "string" && [1, -1].includes(savedView.sort.dir)) {
+const hiddenCategories = new Set(Array.isArray(savedView.hiddenCategories) ? savedView.hiddenCategories : []);
+if (savedView.type && CATEGORY_ORDER.includes(savedView.type)) {
+  for (const category of CATEGORY_ORDER) if (category !== savedView.type) hiddenCategories.add(category);
+}
+const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
+let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
+let activeView = savedView.view === "characters" ? "characters" : "inventory";
+if ((savedView.sort?.key === "name" || savedView.sort?.key === "total" || savedView.sort?.key?.startsWith?.("character:")) && [1, -1].includes(savedView.sort.dir)) {
   state.sort = savedView.sort;
 }
+el.sort.value = `${state.sort.key}:${state.sort.dir}`;
 
 function rememberView() {
   savedView = {
     search: el.search.value,
-    type: el.typeFilter.value,
+    character: selectedCharacter,
+    view: activeView,
+    hiddenCategories: [...hiddenCategories],
+    collapsedCategories: [...collapsedCategories],
     sharedOnly: el.sharedOnly.checked,
     legendaryOnly: el.legendaryOnly.checked,
     location: state.location,
@@ -97,7 +123,7 @@ function countIn(holding) {
 }
 
 function rowTotal(item) {
-  return state.data.characters.reduce((sum, c) => sum + countIn(item.holdings[c.name]), 0);
+  return visibleCharacters().reduce((sum, c) => sum + countIn(item.holdings[c.name]), 0);
 }
 
 function relativeTime(unixMs) {
@@ -131,13 +157,14 @@ async function load() {
   el.refresh.disabled = true;
   try {
     state.data = await invoke("load_inventory");
-    populateTypeFilter();
+    populateCharacterFilter();
     render();
   } catch (err) {
     state.data = null;
     renderWarnings([]);
     el.characters.replaceChildren();
-    el.table.hidden = true;
+    document.getElementById("characters-empty").hidden = false;
+    el.sections.replaceChildren();
     el.itemCount.textContent = "";
     showMessage(String(err), true);
   } finally {
@@ -159,6 +186,14 @@ function showMessage(text, isError, withButton) {
   el.empty.replaceChildren();
   el.empty.classList.toggle("error", Boolean(isError));
   if (!text) return;
+  if (!isError) {
+    const brahmin = make("img", "empty-brahmin");
+    brahmin.src = "brand/resting-brahmin.svg";
+    brahmin.alt = "";
+    brahmin.width = 80;
+    brahmin.height = 45;
+    el.empty.append(brahmin);
+  }
   el.empty.append(make("p", null, text));
   if (withButton) {
     const button = make("button", "btn btn-primary", "Choose folder");
@@ -168,14 +203,30 @@ function showMessage(text, isError, withButton) {
   }
 }
 
-function populateTypeFilter() {
-  const current = savedView.type ?? el.typeFilter.value;
-  const present = [...new Set(state.data.items.map((item) => item.itemType))];
-  present.sort((a, b) => (TYPE_LABELS[a] ?? a).localeCompare(TYPE_LABELS[b] ?? b));
-  const options = [new Option("All types", "")];
-  for (const type of present) options.push(new Option(TYPE_LABELS[type] ?? type, type));
-  el.typeFilter.replaceChildren(...options);
-  el.typeFilter.value = present.includes(current) ? current : "";
+function populateCharacterFilter() {
+  const options = [new Option("All characters", "")];
+  for (const character of state.data.characters) options.push(new Option(character.name, character.name));
+  el.characterSort.replaceChildren(...state.data.characters.map(({ name }) =>
+    new Option(`${name} quantity high to low`, `character:${name}`),
+  ));
+  if (state.sort.key === "name" || state.sort.key === "total") {
+    el.sort.value = `${state.sort.key}:${state.sort.dir}`;
+  } else {
+    el.sort.value = state.sort.key;
+    if (!el.sort.value) {
+      state.sort = { key: "name", dir: 1 };
+      el.sort.value = "name:1";
+    }
+  }
+  const match = state.data.characters.find(({ name }) => name.toLowerCase() === selectedCharacter.toLowerCase());
+  el.characterFilter.replaceChildren(...options);
+  el.characterFilter.value = match?.name ?? "";
+}
+
+function visibleCharacters() {
+  return el.characterFilter.value
+    ? state.data.characters.filter(({ name }) => name === el.characterFilter.value)
+    : state.data.characters;
 }
 
 function renderWarnings(warnings) {
@@ -189,13 +240,20 @@ function renderWarnings(warnings) {
 }
 
 function renderCharacters() {
+  document.getElementById("characters-empty").hidden = state.data.characters.length > 0;
   const items = state.data.characters.map((c) => {
     const li = make("li", "character");
     li.title = c.file;
+    const status = make("span", "character-updated",
+      `${c.managed ? "Imported" : "Saved file"} · ${relativeTime(c.updatedUnixMs)}`);
+    if (c.updatedUnixMs != null) {
+      const date = new Date(c.updatedUnixMs);
+      if (!Number.isNaN(date.getTime())) status.title = date.toLocaleString();
+    }
     li.append(
       make("span", "character-name", c.name),
       make("span", "character-level", c.level != null ? `Lv ${c.level}` : ""),
-      make("span", "character-updated", relativeTime(c.updatedUnixMs)),
+      status,
     );
     return li;
   });
@@ -204,20 +262,19 @@ function renderCharacters() {
 
 function visibleItems() {
   const query = el.search.value.trim().toLowerCase();
-  const type = el.typeFilter.value;
   const sharedOnly = el.sharedOnly.checked;
   const legendaryOnly = el.legendaryOnly.checked;
   const characters = state.data.characters;
 
   const rows = state.data.items.filter((item) => {
-    if (type && item.itemType !== type) return false;
+    if (hiddenCategories.has(categoryOf(item))) return false;
     if (legendaryOnly && !item.legendary) return false;
     if (query) {
       const haystack = [item.name, ...item.effects].join("\n").toLowerCase();
       if (!haystack.includes(query)) return false;
     }
     const holders = characters.filter((c) => countIn(item.holdings[c.name]) > 0).length;
-    if (holders === 0) return false;
+    if (holders === 0 || (el.characterFilter.value && countIn(item.holdings[el.characterFilter.value]) === 0)) return false;
     if (sharedOnly && holders < 2) return false;
     return true;
   });
@@ -225,9 +282,8 @@ function visibleItems() {
   const { key, dir } = state.sort;
   const valueOf = (item) => {
     if (key === "name") return item.name.toLowerCase();
-    if (key === "type") return (TYPE_LABELS[item.itemType] ?? item.itemType).toLowerCase();
     if (key === "total") return rowTotal(item);
-    return countIn(item.holdings[key]);
+    return countIn(item.holdings[key.slice("character:".length)]);
   };
   rows.sort((a, b) => {
     const va = valueOf(a);
@@ -238,22 +294,9 @@ function visibleItems() {
   return rows;
 }
 
-function headerCell(label, key, numeric) {
-  const th = make("th", numeric ? "num" : null);
+function headerCell(label, numeric) {
+  const th = make("th", numeric ? "num" : null, label);
   th.scope = "col";
-  if (state.sort.key === key) th.setAttribute("aria-sort", state.sort.dir === 1 ? "ascending" : "descending");
-  const button = make("button", null, label);
-  button.type = "button";
-  button.addEventListener("click", () => {
-    if (state.sort.key === key) {
-      state.sort.dir = -state.sort.dir;
-    } else {
-      state.sort = { key, dir: numeric ? -1 : 1 };
-    }
-    rememberView();
-    renderTable();
-  });
-  th.append(button);
   return th;
 }
 
@@ -273,7 +316,7 @@ function itemRow(item) {
   const nameCell = make("td");
   nameCell.append(make("span", "item-name", item.name));
   if (item.legendary) {
-    const stars = item.stars ?? 0;
+    const stars = Math.max(0, Math.min(5, item.stars ?? 0));
     if (stars > 0) {
       const starSpan = make("span", "stars", "★".repeat(stars));
       starSpan.title = `${stars}-star legendary`;
@@ -291,38 +334,63 @@ function itemRow(item) {
   total.append(make("span", "count", rowTotal(item).toLocaleString()));
 
   tr.append(nameCell, make("td", "type", TYPE_LABELS[item.itemType] ?? item.itemType), total);
-  for (const c of state.data.characters) tr.append(countCell(item.holdings[c.name]));
+  for (const c of visibleCharacters()) tr.append(countCell(item.holdings[c.name]));
   return tr;
 }
 
+function syncCollapsed(section) {
+  const category = section.dataset.category;
+  if (section.open) collapsedCategories.delete(category);
+  else collapsedCategories.add(category);
+}
+
 function renderTable() {
-  const characters = state.data.characters;
-  el.head.replaceChildren(
-    headerCell("Item", "name", false),
-    headerCell("Type", "type", false),
-    headerCell("Total", "total", true),
-    ...characters.map((c) => headerCell(c.name, c.name, true)),
-  );
-
+  for (const section of el.sections.children) syncCollapsed(section);
+  rememberView();
+  const characters = visibleCharacters();
   const rows = visibleItems();
-  const fragment = document.createDocumentFragment();
-  for (const item of rows) fragment.append(itemRow(item));
-  el.body.replaceChildren(fragment);
-
-  el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
-  el.table.hidden = rows.length === 0;
-  if (rows.length === 0) {
-    showMessage("Nothing matches these filters. Clear the search or switch to Both to see more.");
-  } else {
-    showMessage("");
+  const groups = new Map();
+  for (const item of rows) {
+    const category = categoryOf(item);
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(item);
   }
+  el.sections.replaceChildren();
+  for (const category of CATEGORY_ORDER) {
+    const items = groups.get(category);
+    if (!items) continue;
+    const section = make("details", "inventory-category");
+    section.dataset.category = category;
+    section.open = !collapsedCategories.has(category);
+    const total = items.reduce((sum, item) => sum + rowTotal(item), 0);
+    const summary = make("summary", null, CATEGORY_LABELS[category]);
+    summary.append(make("span", "category-total", `${total.toLocaleString()} total`));
+    section.addEventListener("toggle", () => {
+      if (!section.isConnected) return;
+      syncCollapsed(section);
+      rememberView();
+    });
+    const wrap = make("div", "category-table");
+    const table = make("table");
+    table.setAttribute("aria-label", CATEGORY_LABELS[category]);
+    const headings = table.createTHead().insertRow();
+    headings.append(headerCell("Item"), headerCell("Type"), headerCell("Total", true),
+      ...characters.map(({ name }) => headerCell(name, true)));
+    const body = table.createTBody();
+    for (const item of items) body.append(itemRow(item));
+    wrap.append(table);
+    section.append(summary, wrap);
+    el.sections.append(section);
+  }
+  el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
+  showMessage(rows.length ? "" : "Nothing matches these filters.");
 }
 
 function render() {
   renderWarnings(state.data.warnings);
   renderCharacters();
   if (state.data.characters.length === 0) {
-    el.table.hidden = true;
+    el.sections.replaceChildren();
     el.itemCount.textContent = "";
     showMessage(
       "No dumps found in this folder. Run Invent-O-Matic at your stash box, then press Refresh. Use Pick file if Steam detection cannot find the dump.",
@@ -341,7 +409,7 @@ el.search.addEventListener("input", () => {
   searchTimer = setTimeout(() => state.data && renderTable(), 120);
 });
 
-for (const control of [el.typeFilter, el.sharedOnly, el.legendaryOnly]) {
+for (const control of [el.sharedOnly, el.legendaryOnly]) {
   control.addEventListener("change", () => {
     rememberView();
     if (state.data?.characters.length) renderTable();
@@ -356,6 +424,61 @@ for (const button of el.locationButtons) {
     if (state.data && state.data.characters.length) renderTable();
   });
 }
+
+for (const category of CATEGORY_ORDER) {
+  const label = make("label", "check");
+  const input = make("input");
+  input.type = "checkbox";
+  input.checked = !hiddenCategories.has(category);
+  input.addEventListener("change", () => {
+    if (input.checked) hiddenCategories.delete(category);
+    else hiddenCategories.add(category);
+    rememberView();
+    if (state.data?.characters.length) renderTable();
+  });
+  label.append(input, make("span", null, CATEGORY_LABELS[category]));
+  el.categories.append(label);
+}
+
+el.characterFilter.addEventListener("change", () => {
+  selectedCharacter = el.characterFilter.value;
+  rememberView();
+  if (state.data?.characters.length) renderTable();
+});
+el.sort.addEventListener("change", () => {
+  const [key, direction] = el.sort.value.split(":");
+  state.sort = key === "character" ? { key: el.sort.value, dir: -1 } : { key, dir: Number(direction) };
+  rememberView();
+  if (state.data?.characters.length) renderTable();
+});
+
+const views = ["inventory", "characters"];
+function selectView(view, focus = false) {
+  activeView = view;
+  for (const name of views) {
+    const selected = name === view;
+    const tab = document.getElementById(`${name}-tab`);
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(`${name}-view`).hidden = !selected;
+    if (selected && focus) tab.focus();
+  }
+}
+for (const [index, view] of views.entries()) {
+  const tab = document.getElementById(`${view}-tab`);
+  tab.addEventListener("click", () => {
+    selectView(view);
+    rememberView();
+  });
+  tab.addEventListener("keydown", (event) => {
+    const target = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    selectView(views[target], true);
+    rememberView();
+  });
+}
+selectView(activeView);
 
 el.choose.addEventListener("click", chooseFolder);
 const importStatus = document.getElementById("import-status");
@@ -450,6 +573,8 @@ document.addEventListener("keydown", (event) => {
     chooseFolder();
   } else if ((event.key === "/" || (event.ctrlKey && event.key.toLowerCase() === "f")) && document.activeElement !== el.search) {
     event.preventDefault();
+    selectView("inventory");
+    rememberView();
     el.search.focus();
     el.search.select();
   } else if (event.key === "Escape" && document.activeElement === el.search) {

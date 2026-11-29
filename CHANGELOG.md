@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Add Inventory and Characters tabs with saved filters, collapsible categories, and quantity totals.
+- Show snapshot status and import times in the Characters tab.
+
 ## 0.2.0
 
 - Import Invent-O-Matic dumps on Refresh with Steam discovery and a native file picker.
