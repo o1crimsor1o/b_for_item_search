@@ -79,7 +79,40 @@ kbd { font: inherit; color: var(--text-dim); }
 
 .brand p { margin: 3px 0 0; color: var(--text-dim); font-size: 13px; }
 
-.silhouette { margin-left: auto; flex: none; opacity: 0.95; }
+.brahmin-track {
+  --brahmin-width: 100px;
+  flex: 0 0 clamp(140px, 18vw, 230px);
+  margin-left: auto;
+}
+.brahmin-travel { width: calc(100% - var(--brahmin-width)); }
+.header-brahmin { display: block; width: var(--brahmin-width); height: auto; }
+.brahmin-track.animate .brahmin-travel { animation: brahmin-cross 8s ease-in-out infinite; }
+.brahmin-track.animate .header-brahmin { animation: brahmin-turn 8s step-end infinite; }
+
+@keyframes brahmin-cross { 50% { transform: translateX(100%); } }
+@keyframes brahmin-turn { 50% { transform: scaleX(-1); } }
+.brahmin-tail, .brahmin-head, .brahmin-leg {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.brahmin-leg { transform-origin: center top; }
+.brahmin-track.animate .brahmin-tail { animation: brahmin-tail 3s ease-in-out infinite; }
+.brahmin-track.animate .brahmin-head { animation: brahmin-nod 3s ease-in-out infinite; }
+.brahmin-track.animate .brahmin-head-front { animation-delay: -.9s; }
+.brahmin-track.animate .brahmin-body { animation: brahmin-bob .8s ease-in-out infinite; }
+.brahmin-track.animate .brahmin-leg { animation: brahmin-step .8s ease-in-out infinite alternate; }
+.brahmin-track.animate.walking :is(.brahmin-leg, .brahmin-body) { animation-duration: .45s; }
+.brahmin-track.animate .brahmin-leg-b { animation-direction: alternate-reverse; }
+.brahmin-track.paused * { animation-play-state: paused !important; }
+
+@keyframes brahmin-tail { 15%, 38% { transform: rotate(-18deg); } 27% { transform: rotate(9deg); } }
+@keyframes brahmin-nod { 22% { transform: rotate(8deg); } 42% { transform: rotate(-4deg); } }
+@keyframes brahmin-bob { 50% { transform: translateY(-2px); } }
+@keyframes brahmin-step { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .brahmin-track * { animation: none !important; }
+}
 
 .folder {
   display: flex;
@@ -350,11 +383,6 @@ td.total .count { color: var(--accent); }
   font-size: 13px;
 }
 
-@media (max-width: 900px) {
-  .silhouette { display: none; }
-  .folder { max-width: 55%; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
@@ -368,15 +396,6 @@ td.total .count { color: var(--accent); }
 
 #import-status { margin: 0; }
 #import-status:not(:empty) { margin-block: .45rem; }
-
-#import-brahmin:not([hidden]) { animation: brahmin-step 750ms ease-in-out infinite; }
-@keyframes brahmin-step {
-  50% { transform: translateY(-2px) rotate(-3deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #import-brahmin:not([hidden]) { animation: none; }
-}
 
 .view-tabs { display: flex; gap: .5rem; }
 .view-tabs [aria-selected="true"] { color: var(--ink); background: var(--accent); }
@@ -403,14 +422,14 @@ td.total .count { color: var(--accent); }
 .empty-brahmin { margin-bottom: .5rem; }
 
 @media (max-width: 1150px) {
-  .silhouette { display: none; }
-  .folder { margin-left: auto; max-width: 55%; }
+  .brahmin-track { --brahmin-width: 72px; flex-basis: clamp(105px, 15vw, 165px); }
+  .folder { max-width: 55%; }
   .folder-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
 
 @media (max-width: 650px) {
   .band { flex-wrap: wrap; }
-  .folder { max-width: 100%; }
+  .folder { max-width: 100%; margin-left: auto; }
 }
 
 .wiki-link {

@@ -91,7 +91,7 @@
 ### Process
 
 - Sketch the brahmin character sheet first (poses: walk, idle, glance, success, error) before animating anything.
-- Refresh and resting artwork are already bundled. Review the remaining animation ideas as separate follow-ups.
+- The header brahmin walks back and forth and takes quicker steps during Refresh. Resting artwork is bundled for empty states. Review the remaining animation ideas as separate follow-ups.
 - Each animation ships as its own commit (`feat(branding): ...`), with the asset sources in the same commit.
 - Playful, not busy: animations should never compete with data readability — UI is the point, brahmin is the seasoning.
 
@@ -340,7 +340,7 @@ Before merging:
 3. Add character management, including confirmed removal, stable record IDs, and backup/restore. Follow with diagnostics.
 4. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
 
-The refresh and resting brahmin are already bundled. Additional artwork from section 1b can be developed independently as the remaining use cases are defined. Merge reconciliation stays open under section 11.
+The animated header brahmin and static resting brahmin are bundled. Additional artwork from section 1b can be developed independently as the remaining use cases are defined. Merge reconciliation stays open under section 11.
 
 ## 11. Open questions / decisions to confirm
 

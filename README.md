@@ -122,6 +122,9 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 The Inventory tab remembers category visibility, collapsed sections, search, character filters, and sorting. The Characters tab shows each snapshot’s import or saved-file time.
 
+The two-headed brahmin in the header walks back and forth while you browse and takes quicker steps during Refresh. Open **F1 Help**
+and uncheck **Animate the header brahmin** to keep it still. The app also honors your system’s reduced-motion preference.
+
 ### Search and export
 
 Type `3 star tacos` to find item names or legendary effects containing “tacos” with exactly three stars.
@@ -179,8 +182,8 @@ There's no CI. Before opening a pull request, run `make lint test`.
 | Path | What's there |
 |---|---|
 | `src-tauri/src/inventory/` | Reading dumps and building the comparison. Plain Rust with no Tauri parts, and its unit tests. |
-| `src-tauri/src/commands.rs` | The three commands the window can call |
-| `src-tauri/capabilities/main.json` | The permissions the window gets (only those three commands) |
+| `src-tauri/src/commands.rs` | Commands the window can call |
+| `src-tauri/capabilities/main.json` | Permissions for the app’s commands |
 | `ui/` | The window: `index.html` (including the F1 help), `app.js`, `style.css` and brand art |
 | `docs/b-for-item-search.1` | The man page |
 | `Makefile` | Build, install and Windows targets |
