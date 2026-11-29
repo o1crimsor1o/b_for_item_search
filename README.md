@@ -3,9 +3,9 @@
 <h1 align="center">B for Brahmin Item Search</h1>
 
 <p align="center">
-  <b>See what every Fallout 76 character is holding, side by side.</b><br>
-  Point it at a folder of <a href="https://github.com/MsZelia/Invent-O-Matic-Stash">Invent-O-Matic-Stash</a> dumps and
-  it shows each item's count per character, in inventory and stash.
+  <b>Import, search, and compare your Fallout 76 characters’ inventories and stashes.</b><br>
+  This desktop companion reads <a href="https://github.com/MsZelia/Invent-O-Matic-Stash">Invent-O-Matic-Stash</a>
+  exports on Windows and Linux. Generate the dump in game, then press Refresh to save the current snapshot and compare it with your other characters.
 </p>
 
 <p align="center">
@@ -15,18 +15,20 @@
   <a href="#building-from-source">Building</a>
 </p>
 
-<p align="center"><img src="docs/screenshot.png" alt="Item Search: three characters as columns, items held by 2+ characters sorted by total, in pink on aubergine" width="92%"></p>
-
 ## What it does
 
 | | |
 |---|---|
 | **Grouped inventory** | Expand category sections, see subtotals, and sort by name or quantity. |
 | **Inventory, stash or both** | Switch between them, and every count and total updates. In Both mode, a cell shows the inventory/stash split when an item is in both places. |
-| **Find things fast** | Search item names *and* legendary effects (`explosive`, `ammo capacity`). Filter by type, show only items held by 2+ characters, or only legendaries. |
+| **Find things fast** | Search item names *and* legendary effects (`explosive`, `ammo capacity`). Filter by character and category, show only items held by 2+ characters, or show only legendaries. |
 | **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
-| **Always current** | It reads the folder every time you press Refresh and keeps no history. If a character has several dumps, the newest wins. |
+| **Refresh-triggered imports** | Locate the Steam dump automatically or choose an export manually. Each character keeps one current imported snapshot. |
+| **Fallout Wiki references** | Open verified item pages in your browser. The app selects links from a bundled catalog. |
+| **Character snapshots** | See whether each snapshot was imported or read from a saved file, along with its update time. |
 | **Tells you what it skipped** | Broken, oversized or unrecognised files are listed in a warning instead of being silently ignored. |
+
+The roadmap covers item images, Fallout 76 mod configuration editors, and character data management.
 
 ## Install
 
@@ -118,19 +120,18 @@ The Inventory tab remembers category visibility, collapsed sections, search, cha
 
 Item Search reads your saved dump folder and the selected or detected extractor output.
 
-- **Local files.** It reads only `.json` and `.ini` files that sit directly in the folder you picked. It doesn't look
-  in subfolders or follow symlinks, and it skips files over 32 MB and anything past the 100 newest. Refresh validates the source and saves a CRLF snapshot in the chosen folder. It asks before replacing a conflicting record or replacing an inventory with an empty dump.
+- **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements.
 - **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
   web page never passes a path. It can only ask for "the folder you chose".
 - **Deny by default.** The page may call only the app's explicitly permitted commands. It has no access to the filesystem,
   shell, network, HTTP or dialog plugins. A strict Content Security Policy blocks remote content, inline scripts and
   `eval`.
 - **Dump data is untrusted.** Item names and effects are always shown as plain text, never interpreted as HTML.
-- **Offline.** No updater, no telemetry and no network requests: nothing is sent anywhere.
+- **Offline inventory.** The app imports, searches, and resolves item links locally. Opening a wiki link hands its verified Fallout Wiki URL to your browser.
 
 ## Building from source
 
-You need stable Rust and the Tauri CLI:
+Use rustup to select the Rust version pinned in `rust-toolchain.toml`, and install the Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version "~2.13" --locked

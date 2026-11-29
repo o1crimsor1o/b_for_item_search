@@ -197,3 +197,10 @@ pub async fn refresh_inventory(
     .await
     .map_err(|err| err.to_string())?
 }
+
+#[tauri::command]
+pub async fn open_wiki_page(page: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::wiki::open(page))
+        .await
+        .map_err(|error| error.to_string())?
+}

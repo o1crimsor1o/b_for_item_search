@@ -314,7 +314,21 @@ function itemRow(item) {
   const tr = make("tr");
 
   const nameCell = make("td");
-  nameCell.append(make("span", "item-name", item.name));
+  if (item.wikiPage != null) {
+    const link = make("button", "item-name wiki-link", item.name);
+    link.type = "button";
+    link.title = "Open in Fallout Wiki";
+    link.addEventListener("click", async () => {
+      try {
+        await invoke("open_wiki_page", { page: item.wikiPage });
+      } catch (error) {
+        importNotice(String(error));
+      }
+    });
+    nameCell.append(link);
+  } else {
+    nameCell.append(make("span", "item-name", item.name));
+  }
   if (item.legendary) {
     const stars = Math.max(0, Math.min(5, item.stars ?? 0));
     if (stars > 0) {

@@ -412,3 +412,15 @@ td.total .count { color: var(--accent); }
   .band { flex-wrap: wrap; }
   .folder { max-width: 100%; }
 }
+
+.wiki-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.wiki-link:hover { color: var(--accent-hi); }
