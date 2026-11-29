@@ -4,7 +4,7 @@
 >
 > **Last updated:** 2026-11-29
 >
-> **Current milestone:** v0.8.0 inventory-only refocus and rename on `development`.
+> **Current milestone:** v0.9.0 search, filtered export, and source-path visibility.
 
 ## How to use this plan (for the implementing agent)
 
@@ -27,7 +27,7 @@
 
 ## 1. Project status
 
-- The local refs put `origin/main` at v0.7.0 (`1a553b9`) and `development` at the v0.8.0 version bump (`2887953`). The editor removal and non-dump overwrite fix are committed on `development`. v0.8.0 still needs release checks, merge, and tagging.
+- v0.8.0 shipped the inventory-only refocus and rename at `56d5ca0`. v0.9.0 adds exact-star search, category controls, filtered export, and visible dump source paths.
 - The tree includes Refresh-triggered import, Steam discovery and manual source selection, synthetic fixtures, grouped Inventory and Characters tabs, saved filters, verified wiki links from a bundled catalog, and the refresh and resting brahmin assets.
 - The application is **B for Item Search**. The executable, Linux desktop entry and icon, and man page use `b-for-item-search`. The Arch package is `b-for-item-search-git`.
 - The existing Tauri identifier and managed snapshot metadata key preserve access to existing settings and imported dumps. Brahmin artwork and references to the sibling B for Brahmin project remain part of the branding.
@@ -100,7 +100,7 @@
 - **Decision (2026-11-29):** B for Item Search focuses on inventory viewing and dump import.
 - The Better Inventory, Improved Pipboy Stats, and Improved Workbench editors and their supporting code were removed in `59b8d17`. The unfinished Invent-O-Matic Pipboy editor is absent from the tree.
 - Existing mod configuration files and `*.bak-*` backups belong to the user and must be preserved.
-- The v0.8.0 version bump is committed and the changelog records the refocus. Finish the release checks in section 9 before merging.
+- The v0.8.0 changelog records the refocus and rename.
 
 ## 2. Auto-import Invent-O-Matic dumps
 
@@ -268,7 +268,7 @@ Wiki links ship from the verified catalog in `src-tauri/src/wiki/`. The API and 
 
 ### Snapshot policy (decided)
 
-Snapshots currently live in files. Stable record IDs, confirmed removal, backup and restore, and export remain future work.
+Snapshots currently live in files. Stable record IDs, confirmed removal, and backup and restore remain future work. Filtered CSV and JSON export is implemented.
 
 - Keep only the latest dump per character. Importing a character's dump replaces that character's data only; no snapshot history is retained by default.
 - Other characters' data is never touched or auto-deleted by an import: a character not played recently simply keeps its last-imported inventory until that character is refreshed again.
@@ -284,7 +284,7 @@ Snapshots currently live in files. Stable record IDs, confirmed removal, backup 
 - Detect stale dumps and explain which data is being displayed; per the snapshot policy, staleness never triggers deletion.
 - Allow removing a character's local imported data without deleting the original source dump; removal requires explicit confirmation (section 2, destructive-action confirmations).
 - Provide a database backup and restore workflow.
-- Export filtered inventory results to CSV (decided: yes, as a low-priority feature after the management basics; a plain RFC-4180 CSV of the currently filtered view with a header row).
+- CSV and JSON exports include the currently filtered results, with a CSV header row for spreadsheet import.
 - Database, identifiers, hashes, and export formats must be compatible across platforms so a dump directory or database moved between Windows and Linux keeps working.
 
 ## 7. Architecture and maintainability
@@ -335,9 +335,9 @@ Before merging:
 
 ## 10. Remaining implementation order
 
-1. Finish v0.8.0 release verification, including the renamed binary, desktop entry, man page, installer, and the Windows/Linux parity smoke test.
+1. Finish v0.9.0 release verification, including search, filtered export, source selection, and the Windows/Linux parity smoke test.
 2. Expand fixture-based import coverage where section 3 calls for checks beyond the existing tests. Use the existing snapshot storage for import work. Evaluate storage changes when a management feature needs them.
-3. Add character management, including confirmed removal, stable record IDs, and backup/restore. Follow with CSV export and diagnostics.
+3. Add character management, including confirmed removal, stable record IDs, and backup/restore. Follow with diagnostics.
 4. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
 
 The refresh and resting brahmin are already bundled. Additional artwork from section 1b can be developed independently as the remaining use cases are defined. Merge reconciliation stays open under section 11.

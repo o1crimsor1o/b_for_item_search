@@ -3,8 +3,10 @@ const COMMANDS: &[&str] = &[
     "pick_folder",
     "load_inventory",
     "pick_source",
+    "current_source",
     "refresh_inventory",
     "open_wiki_page",
+    "save_export",
 ];
 
 fn main() {

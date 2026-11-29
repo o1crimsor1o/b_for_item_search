@@ -1,4 +1,4 @@
-.TH B-FOR-ITEM-SEARCH 1 2026-11-29 "b-for-item-search 0.8.0" "B for Item Search"
+.TH B-FOR-ITEM-SEARCH 1 2026-11-29 "b-for-item-search 0.9.0" "B for Item Search"
 .SH NAME
 b-for-item-search \- B for Item Search: compare Fallout\~76 inventories across characters
 .SH SYNOPSIS
@@ -33,6 +33,12 @@ It is remembered for next time.
 After a new dump, press
 .B Refresh
 to import it.
+Use
+.B Choose source file
+to set the exact dump path, or
+.B Auto-detect
+to see the Steam candidate.
+Refresh displays the path it actually used.
 .PP
 A managed import takes precedence over older manually copied dumps for the same character.
 Among manually copied dumps, the most recently modified file wins.
@@ -40,10 +46,19 @@ Files that cannot be read are skipped and listed in a warning.
 .SH WINDOW
 .TP
 .B Search
-Matches item names and legendary effects.
+Matches item names and legendary effects. Enter
+.B 3 star tacos
+to find tacos with exactly three stars, or
+.B stars:3
+to find all three-star items.
 .TP
-.B Type
-Shows only one item type, such as Weapon, Apparel or Aid.
+.B Categories
+Select multiple categories, choose Only beside one, or use Show all to restore every category.
+Click a section heading to toggle it, or use Collapse all and Expand all.
+.TP
+.B Export CSV / Export JSON
+Saves the filtered results, including items in collapsed sections.
+CSV can be imported into Google Sheets.
 .TP
 .BR Both ", " Inventory ", " Stash
 Chooses which counts are shown and totalled.

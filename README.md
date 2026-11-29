@@ -106,7 +106,7 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
    character's inventory and stash as JSON, into a file ending in `.ini`.
 2. **Choose a destination.** Use an empty folder or one containing your existing `.ini` and `.json` dumps.
 3. **Open the folder.** In Item Search, press **Choose folder** and pick that folder. It's remembered next time.
-4. **Refresh after a new dump.** Press **Refresh** to import your current dump. Use **Pick file** for a manual source and **Auto-detect** to return to Steam detection.
+4. **Refresh after a new dump.** Press **Refresh** to import your current dump. Use **Choose source file** to set the exact dump path, or **Auto-detect** to see the Steam candidate. The source line shows the path Refresh used, including when it falls back to another candidate.
 
 | Key | Does |
 |---|---|
@@ -122,11 +122,22 @@ Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.m
 
 The Inventory tab remembers category visibility, collapsed sections, search, character filters, and sorting. The Characters tab shows each snapshot’s import or saved-file time.
 
+### Search and export
+
+Type `3 star tacos` to find item names or legendary effects containing “tacos” with exactly three stars.
+Use `stars:3` on its own to find every three-star item. In **Categories**, check the sections you want,
+or use **Only** beside one category and **Show all** to restore them. Click a section heading to toggle it,
+or use **Collapse all** and **Expand all** in the results header.
+
+**Export CSV** and **Export JSON** save the current results, including items in collapsed sections.
+Category, character, search, and inventory/stash filters apply to the export. To use Google Sheets,
+open your sheet and choose **File → Import** to upload the CSV.
+
 ## Security
 
 B for Item Search reads your saved dump folder and the selected or detected extractor output.
 
-- **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements.
+- **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements. Exports use a separate native save dialog.
 - **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
   web page never passes a path. It can only ask for "the folder you chose".
 - **Deny by default.** The page may call only the app's explicitly permitted commands. It has no access to the filesystem,
