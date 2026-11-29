@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Open verified Fallout Wiki item pages from an offline catalog.
+- Update the README to describe the app’s current scope.
+
 ## 0.3.0
 
 - Add Inventory and Characters tabs with saved filters, collapsible categories, and quantity totals.
