@@ -1,5 +1,5 @@
 [package]
-name = "inventory-viewer"
+name = "b-for-item-search"
 version = "0.8.0"
 description = "Compare Invent-O-Matic-Stash inventory dumps across Fallout 76 characters"
 edition = "2021"
@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [lib]
-name = "inventory_viewer"
+name = "b_for_item_search"
 
 [build-dependencies]
 tauri-build = { version = "~2.7.6", features = [] }

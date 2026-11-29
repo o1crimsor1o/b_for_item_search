@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An inventory viewer and dump importer for Windows and Linux, built with Tauri v2. It reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
+B for Item Search is an inventory viewer and dump importer for Windows and Linux, built with Tauri v2. It reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
 dumps and shows a per-item, per-character comparison of inventory and stash. It holds no history: the newest dump for
 each character is all that counts. Branding matches the sibling app `b_for_brahmin` (palette and type from its
 `src/theme.py`, emblem from `src/brand/icon.png`).
@@ -15,7 +15,7 @@ From the repo root, the `Makefile` wraps the common commands:
 
 ```bash
 make                     # Linux release binary (cargo tauri build --no-bundle)
-sudo make install        # binary + docs/inventory-viewer.1 under PREFIX (default /usr/local); never builds
+sudo make install        # binary + docs/b-for-item-search.1 under PREFIX (default /usr/local); never builds
 make win                 # Windows setup .exe via cargo-xwin (checks prerequisites first)
 make test / make lint    # cargo test / fmt --check + clippy -D warnings
 ```
@@ -27,11 +27,11 @@ make test / make lint    # cargo test / fmt --check + clippy -D warnings
 
 To test unmerged changes, run makepkg on a copy whose `source=` points to `git+file://<repo>#branch=development`.
 
-The Wayland `app_id` is `inventory-viewer`, which must match `packaging/linux/inventory-viewer.desktop`. If it doesn't, KDE shows a generic "W" window icon instead of the brand icon.
+The Wayland `app_id` is `b-for-item-search`, which must match `packaging/linux/b-for-item-search.desktop`. If it doesn't, KDE shows a generic "W" window icon instead of the brand icon.
 
 Release binaries come from `cargo tauri build`, never plain `cargo build`. Plain `cargo build` produces a dev-mode binary without the embedded UI or the CSP.
 
-`install` refuses to run when the build is out of date (`make -q build`), so cargo never runs as root. When you change user-visible behaviour, update all three places that describe it: `docs/inventory-viewer.1` (the man page), the F1 help `<dialog>` in `ui/index.html` (the Windows equivalent), and the README.
+`install` refuses to run when the build is out of date (`make -q build`), so cargo never runs as root. When you change user-visible behaviour, update all three places that describe it: `docs/b-for-item-search.1` (the man page), the F1 help `<dialog>` in `ui/index.html` (the Windows equivalent), and the README.
 
 The raw commands run from `src-tauri/`:
 
@@ -57,6 +57,8 @@ No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui
 `cargo install tauri-cli --version "~2.13" --locked`.
 
 ## Architecture
+
+The Tauri identifier `io.github.o1crimsor1o.inventoryviewer` keeps the existing settings and webview storage paths. The managed snapshot key `_inventoryViewerImport` preserves compatibility with existing dumps.
 
 - `src-tauri/src/inventory/` is pure logic with no Tauri dependency:
   - `model.rs`: serde input/output types. Parsing is deliberately lenient (bad scalars become `None`, bad array entries are dropped).

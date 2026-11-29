@@ -1,6 +1,6 @@
-<p align="center"><img src="ui/brand/emblem.png" alt="B for Brahmin emblem: two brahmin heads in a pink ring on berry" width="96"></p>
+<p align="center"><img src="ui/brand/emblem.png" alt="B for Item Search emblem: two brahmin heads in a pink ring on berry" width="96"></p>
 
-<h1 align="center">B for Brahmin Item Search</h1>
+<h1 align="center">B for Item Search</h1>
 
 <p align="center">
   <b>Import, search, and compare your Fallout 76 characters’ inventories and stashes.</b><br>
@@ -53,16 +53,19 @@ You also need WebKitGTK 4.1. Build as your normal user, then install:
 
 ```bash
 make                  # build
-sudo make install     # /usr/local/bin/inventory-viewer, man page, menu entry and icons
-man inventory-viewer
+sudo make install     # /usr/local/bin/b-for-item-search, man page, menu entry and icons
+man b-for-item-search
 ```
 
-Either way, **B for Brahmin Item Search** appears in your app menu with the brahmin badge icon. The menu entry also
+Either way, **B for Item Search** appears in your app menu with the brahmin badge icon. The menu entry also
 supplies the window's icon on Wayland, where KDE otherwise shows a generic "W".
 
 `PREFIX` changes where it goes, for example `make install PREFIX=$HOME/.local` (no sudo needed). `sudo make uninstall`
 removes it again. `sudo make install` won't build anything: if the build is out of date, it tells you to run `make`
 first, so cargo never runs as root.
+
+If you installed an earlier release with `make install`, run `make uninstall` from that release using the
+same prefix and permissions you used to install it. Then install the renamed build.
 
 ### Windows
 
@@ -75,6 +78,9 @@ build the installer on the Windows PC itself:
 2. Install the Tauri CLI: `cargo install tauri-cli --version "~2.13" --locked`
 3. In this repo's `src-tauri` folder, run `cargo tauri build`.
 4. Run the setup it creates: `target\release\bundle\nsis\*-setup.exe` (an `.msi` is under `bundle\msi\` too).
+
+The renamed Windows installer has a separate install entry. To avoid duplicate shortcuts, uninstall
+**B for Brahmin Item Search** before installing **B for Item Search** and leave any option to delete app data unchecked.
 
 Your own build isn't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
 
@@ -118,7 +124,7 @@ The Inventory tab remembers category visibility, collapsed sections, search, cha
 
 ## Security
 
-Item Search is an inventory viewer and dump importer. It reads your saved dump folder and the selected or detected extractor output.
+B for Item Search reads your saved dump folder and the selected or detected extractor output.
 
 - **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements.
 - **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
@@ -142,7 +148,7 @@ JavaScript.
 
 | Command | Does |
 |---|---|
-| `make` | Build the Linux binary (`src-tauri/target/release/inventory-viewer`) |
+| `make` | Build the Linux binary (`src-tauri/target/release/b-for-item-search`) |
 | `sudo make install` / `sudo make uninstall` | Install or remove the binary, man page, menu entry and icons under `PREFIX` (default `/usr/local`) |
 | `make win` | Build the Windows setup `.exe` |
 | `make test` | Unit tests |
@@ -165,7 +171,7 @@ There's no CI. Before opening a pull request, run `make lint test`.
 | `src-tauri/src/commands.rs` | The three commands the window can call |
 | `src-tauri/capabilities/main.json` | The permissions the window gets (only those three commands) |
 | `ui/` | The window: `index.html` (including the F1 help), `app.js`, `style.css` and brand art |
-| `docs/inventory-viewer.1` | The man page |
+| `docs/b-for-item-search.1` | The man page |
 | `Makefile` | Build, install and Windows targets |
 | `packaging/arch/PKGBUILD` | Arch package (builds `main` over SSH) |
 | `packaging/linux/` | The desktop menu entry |
