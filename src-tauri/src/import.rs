@@ -16,6 +16,16 @@ const MAX_COUNT: u64 = i32::MAX as u64;
 const STABILITY_DELAY: Duration = Duration::from_millis(100);
 pub const IMPORT_METADATA: &str = "_inventoryViewerImport";
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+
+    let mut hex = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        write!(&mut hex, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    hex
+}
+
 type Result<T> = std::result::Result<T, String>;
 
 pub struct Prepared {
@@ -139,14 +149,14 @@ fn validate(value: &Value) -> Result<(String, u64, bool)> {
             if !item["text"].is_string()
                 || item["filterFlag"]
                     .as_u64()
-                    .map_or(true, |n| n > u64::from(u32::MAX))
+                    .is_none_or(|n| n > u64::from(u32::MAX))
             {
                 return Err(format!("Invalid item name or filterFlag in {field}"));
             }
             for key in ["count", "itemLevel", "numLegendaryStars"] {
                 if item
                     .get(key)
-                    .is_some_and(|v| v.as_u64().map_or(true, |n| n > MAX_COUNT))
+                    .is_some_and(|v| v.as_u64().is_none_or(|n| n > MAX_COUNT))
                 {
                     return Err(format!("Invalid {key} in {field}"));
                 }
@@ -155,7 +165,7 @@ fn validate(value: &Value) -> Result<(String, u64, bool)> {
                 || item.get("ItemCardEntries").is_some_and(|v| !v.is_array())
                 || item
                     .get("weight")
-                    .is_some_and(|v| v.as_f64().map_or(true, |n| n < 0.0 || n > MAX_COUNT as f64))
+                    .is_some_and(|v| v.as_f64().is_none_or(|n| n < 0.0 || n > MAX_COUNT as f64))
             {
                 return Err(format!("Invalid item fields in {field}"));
             }
@@ -266,7 +276,7 @@ pub fn prepare(path: &Path) -> Result<Prepared> {
     }
     let value = parse(&bytes).map_err(|e| format!("Invalid dump JSON: {e}"))?;
     let (name, level, empty) = validate(&value)?;
-    let hash = format!("{:x}", Sha256::digest(&bytes));
+    let hash = sha256_hex(&bytes);
     Ok(Prepared {
         name,
         level,
@@ -383,7 +393,7 @@ pub fn apply(folder: &Path, dump: &Prepared, expected: Option<&str>) -> Result<I
         && (metadata["hash"] == dump.hash
             || existing_bytes
                 .as_deref()
-                .is_some_and(|bytes| format!("{:x}", Sha256::digest(bytes)) == dump.hash))
+                .is_some_and(|bytes| sha256_hex(bytes) == dump.hash))
     {
         return Ok(Import::Unchanged);
     }
@@ -500,9 +510,13 @@ mod tests {
         let folder = root.path().join("saved");
         fs::create_dir(&folder).unwrap();
         let source = root.path().join("itemsmod.ini");
-        let fixture = include_str!("../../tests/fixtures/test1.json");
-        fs::write(&source, fixture).unwrap();
+        let fixture = include_str!("../../tests/fixtures/test1.json").replace("\r\n", "\n");
+        fs::write(&source, &fixture).unwrap();
         let dump = prepare(&source).unwrap();
+        assert_eq!(
+            dump.hash,
+            "f487749d449754001a59b6a04b4ad7765b09bb699fd7ddf4ebffd06da30890a4"
+        );
         assert!(matches!(
             apply(&folder, &dump, None).unwrap(),
             Import::Saved(_)

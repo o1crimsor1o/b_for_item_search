@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- Upgrade Tauri and the checksum and lockfile dependencies. Use the desktop portal for Linux file dialogs.
+- Align the declared Rust version with the pinned build toolchain.
+
 ## 0.10.0
 
 - Give the two-headed brahmin room to walk back and forth in the header, with quicker steps during Refresh and a motion toggle in F1 Help.

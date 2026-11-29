@@ -49,7 +49,7 @@ Run `makepkg -si` again to update. `sudo pacman -R b-for-item-search-git` remove
 
 ### Other Linux
 
-You also need WebKitGTK 4.1. Build as your normal user, then install:
+You also need WebKitGTK 4.1, XDG Desktop Portal, and a file chooser backend for your desktop, such as the KDE or GTK portal backend. Build as your normal user, then install:
 
 ```bash
 make                  # build
@@ -157,8 +157,8 @@ Use rustup to select the Rust version pinned in `rust-toolchain.toml`, and insta
 cargo install tauri-cli --version "~2.13" --locked
 ```
 
-On Linux, WebKitGTK 4.1 is required as well. There's no Node toolchain: the UI in `ui/` is plain HTML, CSS and
-JavaScript.
+On Linux, install the system dependencies described under [Other Linux](#other-linux).
+The frontend in `ui/` uses plain HTML, CSS, and JavaScript.
 
 | Command | Does |
 |---|---|

@@ -1,9 +1,9 @@
 [package]
 name = "b-for-item-search"
-version = "0.10.0"
+version = "0.10.1"
 description = "Compare Invent-O-Matic-Stash inventory dumps across Fallout 76 characters"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.100.1"
 license = "MIT"
 publish = false
 
@@ -11,18 +11,17 @@ publish = false
 name = "b_for_item_search"
 
 [build-dependencies]
-tauri-build = { version = "~2.7.6", features = [] }
+tauri-build = { version = "~2.8.0", features = [] }
 
 [dependencies]
-# tauri 2.13 moved to gtk 0.19, but tauri-plugin-dialog (via rfd 0.17) still links gtk 0.18.
-# Stay on 2.12 until a dialog release supports gtk 0.19.
-tauri = { version = "~2.12.7", features = [] }
-tauri-plugin-dialog = "2.8.4"
+tauri = { version = "~2.13.0", features = [] }
+# The portal backend avoids the dialog plugin's conflicting GTK bindings on Linux.
+tauri-plugin-dialog = { version = "2.8.4", default-features = false, features = ["xdg-portal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 tempfile = "3"
-sha2 = "0.10"
+sha2 = "0.11"
 percent-encoding = "2"
 time = "0.3"
 uuid = { version = "1", features = ["v4"] }
