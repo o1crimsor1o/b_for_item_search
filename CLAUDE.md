@@ -129,3 +129,7 @@ The resting brahmin is original SVG art in `ui/brand/resting-brahmin.svg`, based
 The bundled catalog is verified against Fallout Wiki’s MediaWiki Action API at `https://fallout.fandom.com/api.php` (MediaWiki 1.43.10, JSON format version 2, verified 2026-11-28). Rust opens only catalogued article URLs on that host in the default browser. The app sends no inventory data to the wiki.
 
 Fallout Wiki (Nukapedia) attributes community text under CC BY-SA 3.0 unless otherwise marked. The starter catalog’s candidate images have Fallout 4 or Fallout 76 game-asset copyright tags on their file pages. Links ship without those assets. When an eligible file’s license is verified, fetch it only when visible, retain file-level attribution, and link to its source and license.
+
+### Better Inventory configuration
+
+See `docs/config-schemas/better-inventory.md` for upstream fields and defaults. The native picker or Steam detection supplies the config path. IPC accepts only boolean settings and an opaque preview ID. Apply checks the original bytes, writes a timestamped backup, and atomically replaces the file using CRLF.

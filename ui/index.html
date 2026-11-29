@@ -6,6 +6,7 @@
   <title>B for Brahmin Item Search</title>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
+  <script src="config.js" defer></script>
 </head>
 <body>
   <header class="band">
@@ -43,6 +44,7 @@
     <div class="view-tabs" role="tablist" aria-label="Views">
       <button class="btn" id="inventory-tab" role="tab" aria-selected="true" aria-controls="inventory-view">Inventory</button>
       <button class="btn" id="characters-tab" role="tab" aria-selected="false" aria-controls="characters-view" tabindex="-1">Characters</button>
+      <button class="btn" id="config-tab" role="tab" aria-selected="false" aria-controls="config-view" tabindex="-1">Mod settings</button>
     </div>
     <div id="warnings" class="warnings" role="status" hidden></div>
     <section id="inventory-view" class="view" role="tabpanel" aria-labelledby="inventory-tab">
@@ -100,7 +102,36 @@
 
       <p id="characters-empty" class="empty" hidden>No character dumps loaded.</p>
     </section>
+    <section id="config-view" class="view" role="tabpanel" aria-labelledby="config-tab" hidden>
+      <section class="panel config-panel" aria-labelledby="config-title">
+        <div class="panel-head"><h2 id="config-title">Better Inventory</h2></div>
+        <div class="config-body">
+          <div class="config-actions">
+            <button id="detect-config" class="btn" type="button">Find in Steam</button>
+            <button id="pick-config" class="btn" type="button">Pick config file</button>
+          </div>
+          <p id="config-path" class="config-path" hidden></p>
+          <p id="config-status" role="status">Open BetterInventoryConfig.json to edit its settings.</p>
+          <fieldset id="config-fields" hidden><legend>Inventory options</legend></fieldset>
+          <div id="config-edit-actions" class="config-actions" hidden>
+            <button id="config-defaults" class="btn" type="button">Restore defaults</button>
+            <button id="config-preview" class="btn btn-primary" type="button">Preview changes</button>
+          </div>
+        </div>
+      </section>
+    </section>
   </main>
+  <dialog id="config-review" class="help config-review" aria-labelledby="config-review-title">
+    <div class="panel-head"><h2 id="config-review-title">Review Better Inventory changes</h2></div>
+    <div class="config-review-files">
+      <section aria-label="Current file"><h3>Current file</h3><pre id="config-before" tabindex="0"></pre></section>
+      <section aria-label="Proposed file"><h3>Proposed file</h3><pre id="config-after" tabindex="0"></pre></section>
+    </div>
+    <form method="dialog" class="config-actions">
+      <button class="btn" value="cancel" autofocus>Cancel</button>
+      <button class="btn btn-primary" value="apply">Back up and apply</button>
+    </form>
+  </dialog>
 
   <dialog id="help" class="help" aria-labelledby="help-title">
     <div class="panel-head">
@@ -131,6 +162,7 @@
           <dt>Categories</dt><dd>Choose which groups to show. Expand a group to see its items and subtotal.</dd>
           <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
           <dt>Characters tab</dt><dd>See the save or import time for each character.</dd>
+          <dt>Mod settings</dt><dd>Edit Better Inventory toggles, preview changes, and back up the current file before applying.</dd>
           <dt>Fallout Wiki</dt><dd>Linked item names open Fallout Wiki in your browser.</dd>
           <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
         </dl>
