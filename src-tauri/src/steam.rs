@@ -69,9 +69,9 @@ fn installations() -> impl Iterator<Item = PathBuf> {
         .filter(|install| install.join("Fallout76.exe").is_file())
 }
 
-pub fn better_inventory_config() -> Option<PathBuf> {
+pub fn mod_config(filename: &str) -> Option<PathBuf> {
     installations()
-        .map(|install| install.join("Data").join(crate::config::FILENAME))
+        .map(|install| install.join("Data").join(filename))
         .find(|path| crate::import::open_regular(path).is_ok())
 }
 

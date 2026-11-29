@@ -1,3 +1,5 @@
+mod jsonc;
+
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -7,15 +9,127 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-pub const FILENAME: &str = "BetterInventoryConfig.json";
 const MAX_BYTES: u64 = 256 * 1024;
-const FIELDS: &[(&str, &str)] = &[
-    ("debug", "Show mod debug output"),
-    ("disableScrollWrap", "Disable scroll wrap"),
-    ("disableShiftHotkeys", "Disable Shift hotkeys"),
-    ("disableNumericalHotkeys", "Disable number hotkeys"),
-    ("disableCategoryWeight", "Hide category weight"),
-];
+
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mod {
+    BetterInventory,
+    ImprovedPipboyStats,
+}
+
+impl Mod {
+    pub fn filename(self) -> &'static str {
+        match self {
+            Self::BetterInventory => "BetterInventoryConfig.json",
+            Self::ImprovedPipboyStats => "ImprovedPipboyStatsConfig.json",
+        }
+    }
+
+    fn comments(self) -> bool {
+        matches!(self, Self::ImprovedPipboyStats)
+    }
+
+    fn fields(self) -> &'static [Definition] {
+        match self {
+            Self::BetterInventory => &[
+                ("debug", "Show mod debug output", Kind::Toggle(false)),
+                (
+                    "disableScrollWrap",
+                    "Disable scroll wrap",
+                    Kind::Toggle(false),
+                ),
+                (
+                    "disableShiftHotkeys",
+                    "Disable Shift hotkeys",
+                    Kind::Toggle(false),
+                ),
+                (
+                    "disableNumericalHotkeys",
+                    "Disable number hotkeys",
+                    Kind::Toggle(false),
+                ),
+                (
+                    "disableCategoryWeight",
+                    "Hide category weight",
+                    Kind::Toggle(false),
+                ),
+            ],
+            Self::ImprovedPipboyStats => &[
+                (
+                    "EnableHotkeyTabChanges",
+                    "Enable number-key tab changes",
+                    Kind::Toggle(true),
+                ),
+                (
+                    "CurrentlyText",
+                    "Current effects heading",
+                    Kind::Text("\nCurrently:"),
+                ),
+                (
+                    "HideOtherFromEffectsTab",
+                    "Hide effects matching these names",
+                    Kind::List,
+                ),
+                ("HidePerks", "Hide perks matching these names", Kind::List),
+                ("MapPerkNames", "Effect-to-perk names", Kind::Map(false)),
+                ("CurveDataHeaders", "Curve table headings", Kind::Map(false)),
+                ("CurveDataDirectories", "Curve table paths", Kind::Map(true)),
+            ],
+        }
+    }
+}
+
+type Definition = (&'static str, &'static str, Kind);
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Toggle(bool),
+    Text(&'static str),
+    List,
+    Map(bool),
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Toggle(_) => "toggle",
+            Self::Text(_) => "text",
+            Self::List => "list",
+            Self::Map(false) => "textMap",
+            Self::Map(true) => "listMap",
+        }
+    }
+
+    fn default(self) -> Value {
+        match self {
+            Self::Toggle(value) => value.into(),
+            Self::Text(value) => value.into(),
+            Self::List => Value::Array(Vec::new()),
+            Self::Map(_) => Value::Object(Default::default()),
+        }
+    }
+
+    fn accepts(self, value: &Value) -> bool {
+        match self {
+            Self::Toggle(_) => value.is_boolean(),
+            Self::Text(_) => value.as_str().is_some_and(|text| text.len() <= 16 * 1024),
+            Self::List => value.as_array().is_some_and(|entries| {
+                entries.iter().all(|entry| {
+                    entry
+                        .as_str()
+                        .is_some_and(|text| !text.trim().is_empty() && text.len() <= 16 * 1024)
+                })
+            }),
+            Self::Map(list) => value.as_object().is_some_and(|entries| {
+                let content = if list { Self::List } else { Self::Text("") };
+                entries.iter().all(|(key, value)| {
+                    !key.trim().is_empty() && key.len() <= 16 * 1024 && content.accepts(value)
+                })
+            }),
+        }
+    }
+}
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -23,8 +137,9 @@ type Result<T> = std::result::Result<T, String>;
 pub struct Field {
     key: &'static str,
     label: &'static str,
-    value: bool,
-    default: bool,
+    kind: &'static str,
+    value: Value,
+    default: Option<Value>,
 }
 
 #[derive(Serialize)]
@@ -41,6 +156,7 @@ pub struct Preview {
 }
 
 pub struct Editor {
+    game_mod: Mod,
     path: PathBuf,
     original: String,
     value: Value,
@@ -54,17 +170,17 @@ fn read(path: &Path) -> Result<String> {
         .read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Better Inventory config exceeds 256 KiB".into());
+        return Err("Config exceeds 256 KiB".into());
     }
-    String::from_utf8(bytes).map_err(|_| "Better Inventory config must be UTF-8".into())
+    String::from_utf8(bytes).map_err(|_| "Config must be UTF-8".into())
 }
 
-fn resolve(path: &Path) -> Result<PathBuf> {
+fn resolve(path: &Path, game_mod: Mod) -> Result<PathBuf> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .filter(|name| name.eq_ignore_ascii_case(FILENAME))
-        .ok_or("Choose BetterInventoryConfig.json")?;
+        .filter(|name| name.eq_ignore_ascii_case(game_mod.filename()))
+        .ok_or_else(|| format!("Choose {}", game_mod.filename()))?;
     let folder = path.parent().ok_or("The config has no parent folder")?;
     let canonical = folder.canonicalize().map_err(|error| error.to_string())?;
     let metadata = fs::symlink_metadata(&canonical).map_err(|error| error.to_string())?;
@@ -75,18 +191,21 @@ fn resolve(path: &Path) -> Result<PathBuf> {
 }
 
 impl Editor {
-    pub fn load(path: &Path) -> Result<Self> {
-        let path = resolve(path)?;
+    pub fn load(path: &Path, game_mod: Mod) -> Result<Self> {
+        let path = resolve(path, game_mod)?;
         let original = read(&path)?;
-        let value = crate::import::parse(original.trim_start_matches('\u{feff}').as_bytes())
-            .map_err(|error| format!("Invalid Better Inventory JSON: {error}"))?;
-        let fields = value.as_object().ok_or("Expected a JSON object")?;
-        for (key, _) in FIELDS {
-            if fields.get(*key).is_some_and(|value| !value.is_boolean()) {
-                return Err(format!("{key} must be true or false"));
+        let value = jsonc::parse(&original, game_mod.comments())
+            .map_err(|error| format!("Invalid config: {error}"))?;
+        let fields = value.as_object().ok_or("Expected a configuration object")?;
+        for (key, _, kind) in game_mod.fields() {
+            if fields.get(*key).is_some_and(|value| {
+                !(kind.accepts(value) || game_mod.comments() && value.is_null())
+            }) {
+                return Err(format!("Invalid value for {key}"));
             }
         }
         Ok(Self {
+            game_mod,
             path,
             original,
             value,
@@ -97,39 +216,55 @@ impl Editor {
     pub fn view(&self) -> View {
         View {
             path: self.path.display().to_string(),
-            fields: FIELDS
+            fields: self
+                .game_mod
+                .fields()
                 .iter()
-                .map(|&(key, label)| Field {
+                .map(|&(key, label, kind)| Field {
                     key,
                     label,
-                    value: self.value[key].as_bool().unwrap_or(false),
-                    default: false,
+                    kind: kind.name(),
+                    value: self.current(key, kind),
+                    default: (!matches!(kind, Kind::Map(_))).then(|| kind.default()),
                 })
                 .collect(),
         }
     }
 
-    pub fn preview(&mut self, changes: BTreeMap<String, bool>) -> Result<Preview> {
+    fn current(&self, key: &str, kind: Kind) -> Value {
+        self.value
+            .get(key)
+            .filter(|value| !value.is_null())
+            .cloned()
+            .unwrap_or_else(|| kind.default())
+    }
+
+    pub fn preview(&mut self, mut changes: BTreeMap<String, Value>) -> Result<Preview> {
         self.preview = None;
-        if changes
-            .keys()
-            .any(|key| !FIELDS.iter().any(|(field, _)| field == key))
-        {
-            return Err("Unknown Better Inventory editor setting".into());
-        }
-        let mut value = self.value.clone();
-        for (key, enabled) in changes {
-            if value[&key].as_bool().unwrap_or(false) != enabled {
-                value[key] = enabled.into();
+        for (key, value) in &changes {
+            let (_, _, kind) = self
+                .game_mod
+                .fields()
+                .iter()
+                .find(|(field, _, _)| field == key)
+                .ok_or_else(|| format!("Unknown configuration setting: {key}"))?;
+            if !kind.accepts(value) {
+                return Err(format!("Invalid value for {key}"));
             }
         }
-        if value == self.value {
+        for (key, _, kind) in self.game_mod.fields() {
+            if changes
+                .get(*key)
+                .is_some_and(|new| *new == self.current(key, *kind))
+            {
+                changes.remove(*key);
+            }
+        }
+        if changes.is_empty() {
             return Err("No settings changed".into());
         }
-        let after = serde_json::to_string_pretty(&value)
-            .map_err(|error| error.to_string())?
-            .replace('\n', "\r\n")
-            + "\r\n";
+        let after = jsonc::edit(&self.original, self.game_mod.comments(), changes)?;
+        jsonc::parse(&after, self.game_mod.comments())?;
         if after.len() as u64 > MAX_BYTES {
             return Err("The proposed file exceeds 256 KiB".into());
         }
@@ -148,7 +283,7 @@ impl Editor {
             .take()
             .filter(|(preview_id, _)| preview_id == id)
             .ok_or("Preview expired. Review the changes again")?;
-        let value = serde_json::from_str(&after).map_err(|error| error.to_string())?;
+        let value = jsonc::parse(&after, self.game_mod.comments())?;
         self.verify_current()?;
         let folder = self
             .path
@@ -194,7 +329,7 @@ impl Editor {
     }
 
     fn verify_current(&self) -> Result<()> {
-        if resolve(&self.path)? != self.path || read(&self.path)? != self.original {
+        if resolve(&self.path, self.game_mod)? != self.path || read(&self.path)? != self.original {
             return Err("Config changed on disk. Reopen it before applying changes".into());
         }
         Ok(())
@@ -208,16 +343,16 @@ mod tests {
     #[test]
     fn apply_requires_preview_and_preserves_unknown_fields() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join(FILENAME);
+        let path = folder.path().join(Mod::BetterInventory.filename());
         let original = "{\"debug\":true,\"future\":{\"value\":[1,2]}}\n";
         fs::write(&path, original).unwrap();
-        let mut editor = Editor::load(&path).unwrap();
+        let mut editor = Editor::load(&path, Mod::BetterInventory).unwrap();
         assert!(editor.apply("missing").is_err());
         assert!(editor
-            .preview(BTreeMap::from([("future".into(), true)]))
+            .preview(BTreeMap::from([("future".into(), true.into())]))
             .is_err());
         let preview = editor
-            .preview(BTreeMap::from([("disableScrollWrap".into(), true)]))
+            .preview(BTreeMap::from([("disableScrollWrap".into(), true.into())]))
             .unwrap();
         assert_eq!(preview.before, original);
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
@@ -241,11 +376,14 @@ mod tests {
     #[test]
     fn external_change_rejects_apply_without_touching_the_file() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join(FILENAME);
+        let path = folder.path().join(Mod::BetterInventory.filename());
         fs::write(&path, "{}").unwrap();
-        let mut editor = Editor::load(&path).unwrap();
+        let mut editor = Editor::load(&path, Mod::BetterInventory).unwrap();
         let preview = editor
-            .preview(BTreeMap::from([("disableShiftHotkeys".into(), true)]))
+            .preview(BTreeMap::from([(
+                "disableShiftHotkeys".into(),
+                true.into(),
+            )]))
             .unwrap();
         let external = "{\"debug\":true}";
         fs::write(&path, external).unwrap();
@@ -259,13 +397,73 @@ mod tests {
     }
 
     #[test]
+    fn pipboy_edit_preserves_comments_and_unopened_settings() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(Mod::ImprovedPipboyStats.filename());
+        let original = concat!(
+            "{\n",
+            "  // Display settings\n",
+            "  \"CurrentlyText\": \" // a string, not a comment\",\n",
+            "  /* Keep the path and annotations. */\n",
+            "  \"CurveDataDirectories\": {\"Perk\": [\"../misc/one.json\"]} // trailing note\n",
+            "}\n",
+        );
+        fs::write(&path, original).unwrap();
+        let mut editor = Editor::load(&path, Mod::ImprovedPipboyStats).unwrap();
+        assert_eq!(editor.view().fields.len(), 7);
+        let patch = BTreeMap::from([
+            ("CurrentlyText".into(), Value::from("\nActive:")),
+            (
+                "HidePerks".into(),
+                serde_json::json!(["Super Duper", "Life Giver"]),
+            ),
+        ]);
+        let preview = editor.preview(patch).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        editor.apply(&preview.id).unwrap();
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("// Display settings\r\n"));
+        assert!(saved.contains("/* Keep the path and annotations. */"));
+        assert!(saved.contains("\"CurveDataDirectories\": {\"Perk\": [\"../misc/one.json\"]}"));
+        assert!(saved.contains("// trailing note"));
+        let data = jsonc::parse(&saved, true).unwrap();
+        assert_eq!(data["CurrentlyText"], "\nActive:");
+        assert_eq!(data["HidePerks"][1], "Life Giver");
+        assert!(!saved.replace("\r\n", "").contains('\n'));
+    }
+
+    #[test]
+    fn pipboy_mappings_validate_keys_and_typed_values() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(Mod::ImprovedPipboyStats.filename());
+        fs::write(&path, "{}").unwrap();
+        let mut editor = Editor::load(&path, Mod::ImprovedPipboyStats).unwrap();
+        let mapping = |key: &str, value| BTreeMap::from([(key.to_owned(), value)]);
+        assert!(editor
+            .preview(mapping("MapPerkNames", serde_json::json!({" ": "Name"})))
+            .is_err());
+        assert!(editor
+            .preview(mapping(
+                "CurveDataDirectories",
+                serde_json::json!({"Perk": "path.json"})
+            ))
+            .is_err());
+        let valid = serde_json::json!({"Perk": ["../misc/curvetables/example.json"]});
+        let preview = editor
+            .preview(mapping("CurveDataDirectories", valid.clone()))
+            .unwrap();
+        editor.apply(&preview.id).unwrap();
+        assert_eq!(editor.value["CurveDataDirectories"], valid);
+    }
+
+    #[test]
     fn rejects_invalid_values_and_non_config_names() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join(FILENAME);
+        let path = folder.path().join(Mod::BetterInventory.filename());
         fs::write(&path, r#"{"disableCategoryWeight":"false"}"#).unwrap();
-        assert!(Editor::load(&path).is_err());
+        assert!(Editor::load(&path, Mod::BetterInventory).is_err());
         let other = folder.path().join("other.json");
         fs::write(&other, "{}").unwrap();
-        assert!(Editor::load(&other).is_err());
+        assert!(Editor::load(&other, Mod::BetterInventory).is_err());
     }
 }

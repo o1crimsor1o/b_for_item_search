@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-apply-mod-config"
+description = "Enables the apply_mod_config command without any pre-configured scope."
+commands.allow = ["apply_mod_config"]
+
+[[permission]]
+identifier = "deny-apply-mod-config"
+description = "Denies the apply_mod_config command without any pre-configured scope."
+commands.deny = ["apply_mod_config"]

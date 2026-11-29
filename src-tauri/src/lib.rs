@@ -23,9 +23,9 @@ pub fn run() {
             commands::pick_source,
             commands::refresh_inventory,
             commands::open_wiki_page,
-            commands::open_better_inventory_config,
-            commands::preview_better_inventory_config,
-            commands::apply_better_inventory_config,
+            commands::open_mod_config,
+            commands::preview_mod_config,
+            commands::apply_mod_config,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run B for Brahmin Item Search");
