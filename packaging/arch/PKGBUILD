@@ -5,14 +5,14 @@
 
 pkgname=b-for-item-search-git
 _repo=b_for_item_search
-pkgver=0.10.0.r0.g0000000
+pkgver=0.10.1.r0.g0000000
 pkgrel=1
 pkgdesc='B for Item Search: compare Fallout 76 inventories across characters from Invent-O-Matic dumps'
 arch=('x86_64')
 url='https://github.com/o1crimsor1o/b_for_item_search'
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'gdk-pixbuf2' 'cairo' 'libsoup3' 'dbus' 'gcc-libs' 'glibc'
-         'hicolor-icon-theme')
+         'hicolor-icon-theme' 'wayland' 'xdg-desktop-portal' 'xdg-desktop-portal-impl')
 makedepends=('git' 'rustup' 'cargo-tauri')
 provides=('b-for-item-search')
 conflicts=('b-for-item-search')

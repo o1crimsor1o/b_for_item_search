@@ -51,7 +51,7 @@ The Linux→Windows cross-build needs:
 - `cargo-xwin`, clang and lld
 - NSIS built with **x86** stubs and plugins, because Tauri's installer script starts with `Target x86-unicode`. The AUR `nsis` default is amd64-only and fails with `reading stub .../zlib-x86-unicode`.
 
-The `LNK4099` missing-PDB linker warnings, and the "`__TAURI_BUNDLE_TYPE` not found" warning (CLI 2.13 against tauri 2.12; it only affects the updater, which isn't used), are harmless.
+The `LNK4099` missing-PDB linker warnings are harmless.
 
 No Node toolchain: `ui/` is plain HTML/CSS/JS served as-is (`frontendDist: ../ui`). The CLI comes from
 `cargo install tauri-cli --version "~2.13" --locked`.
@@ -98,10 +98,12 @@ the release after merge.
 - **Untrusted dump data.** In `ui/app.js`, dump data is rendered with `textContent`/`createElement` only, never `innerHTML`.
 - **CSP only in release builds.** The CSP in `tauri.conf.json` is enforced in release builds only, not under `cargo tauri dev`. Check CSP behavior with a release build.
 
-## Dependency pin
+## Desktop dependencies
 
-`tauri` is pinned to `~2.12.7` (and `tauri-build` to `~2.7.6`). tauri 2.13 links gtk 0.19, while `tauri-plugin-dialog`
-(through rfd 0.17) still links gtk 0.18, which fails to resolve. Lift the pin once a dialog release supports gtk 0.19.
+The pinned Rust toolchain is also the declared supported compiler. Tauri 2.13 and Tauri Build 2.8
+use the updated GTK bindings. The dialog plugin uses XDG Desktop Portal on Linux to avoid mixing
+GTK binding versions. Test folder selection, manual source selection, and CSV/JSON save dialogs
+with a running portal and a file chooser backend. Windows continues to use native dialogs.
 
 ## Workflow
 
