@@ -424,3 +424,24 @@ td.total .count { color: var(--accent); }
 }
 
 .wiki-link:hover { color: var(--accent-hi); }
+
+.config-panel { min-height: 0; overflow: auto; }
+.config-body { padding: .8rem 1rem 1rem; }
+.config-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.config-path { overflow-wrap: anywhere; color: var(--text-dim); }
+#config-fields { margin: .75rem 0; border: 1px solid var(--line); }
+#config-fields label { display: flex; gap: .5rem; margin-block: .45rem; }
+.config-actions[hidden] { display: none; }
+.config-review { width: min(62rem, calc(100vw - 2rem)); }
+.config-review-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  padding: .75rem;
+}
+.config-review-files pre { max-height: 46vh; overflow: auto; padding: .6rem; background: var(--field); }
+.config-review form { justify-content: flex-end; padding: .75rem; }
+@media (max-width: 650px) {
+  .config-review-files { grid-template-columns: 1fr; }
+  .config-review-files pre { max-height: 22vh; }
+}

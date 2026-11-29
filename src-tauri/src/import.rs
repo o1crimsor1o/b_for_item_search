@@ -39,7 +39,7 @@ fn regular(meta: &Metadata) -> bool {
     meta.is_file()
 }
 
-fn open_regular(path: &Path) -> Result<File> {
+pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -59,7 +59,7 @@ fn open_regular(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn directory(meta: &Metadata) -> bool {
+pub(crate) fn directory(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -167,7 +167,7 @@ fn validate(value: &Value) -> Result<(String, u64, bool)> {
     Ok((name.clone(), level, count == 0))
 }
 
-fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
+pub(crate) fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
     use serde::de::{DeserializeSeed, Error, MapAccess, SeqAccess, Visitor};
 
     struct Json(usize);

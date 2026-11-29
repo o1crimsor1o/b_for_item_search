@@ -82,7 +82,8 @@ if (savedView.type && CATEGORY_ORDER.includes(savedView.type)) {
 }
 const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
 let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
-let activeView = savedView.view === "characters" ? "characters" : "inventory";
+const views = ["inventory", "characters", "config"];
+let activeView = views.includes(savedView.view) ? savedView.view : "inventory";
 if ((savedView.sort?.key === "name" || savedView.sort?.key === "total" || savedView.sort?.key?.startsWith?.("character:")) && [1, -1].includes(savedView.sort.dir)) {
   state.sort = savedView.sort;
 }
@@ -466,7 +467,6 @@ el.sort.addEventListener("change", () => {
   if (state.data?.characters.length) renderTable();
 });
 
-const views = ["inventory", "characters"];
 function selectView(view, focus = false) {
   activeView = view;
   for (const name of views) {
@@ -485,7 +485,12 @@ for (const [index, view] of views.entries()) {
     rememberView();
   });
   tab.addEventListener("keydown", (event) => {
-    const target = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+    const target = {
+      ArrowLeft: (index + views.length - 1) % views.length,
+      ArrowRight: (index + 1) % views.length,
+      Home: 0,
+      End: views.length - 1,
+    }[event.key];
     if (target === undefined) return;
     event.preventDefault();
     selectView(views[target], true);
@@ -574,10 +579,10 @@ el.help.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "F1") {
+  if (event.key === "F1" && !document.getElementById("config-review").open) {
     event.preventDefault();
     showHelp();
-  } else if (el.help.open || confirmImport.open || importing) {
+  } else if (el.help.open || confirmImport.open || document.getElementById("config-review").open || importing) {
     return;
   } else if (event.key === "F5" || (event.ctrlKey && event.key.toLowerCase() === "r")) {
     event.preventDefault();

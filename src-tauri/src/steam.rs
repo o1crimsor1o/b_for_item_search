@@ -61,26 +61,34 @@ fn roots() -> Vec<PathBuf> {
     Vec::new()
 }
 
+fn installations() -> impl Iterator<Item = PathBuf> {
+    roots()
+        .into_iter()
+        .flat_map(|root| libraries(&root))
+        .map(|library| library.join("steamapps/common/Fallout76"))
+        .filter(|install| install.join("Fallout76.exe").is_file())
+}
+
+pub fn better_inventory_config() -> Option<PathBuf> {
+    installations()
+        .map(|install| install.join("Data").join(crate::config::FILENAME))
+        .find(|path| crate::import::open_regular(path).is_ok())
+}
+
 pub fn candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    for root in roots() {
-        for library in libraries(&root) {
-            let install = library.join("steamapps/common/Fallout76");
-            if !install.join("Fallout76.exe").is_file() {
-                continue;
-            }
-            let data = install.join("Data/itemsmod.ini");
-            let old = install.join("itemsmod.ini");
-            let modified = |path: &Path| std::fs::symlink_metadata(path).ok()?.modified().ok();
-            let pair = if matches!((modified(&data), modified(&old)), (Some(a), Some(b)) if b > a) {
-                [old, data]
-            } else {
-                [data, old]
-            };
-            for path in pair {
-                if std::fs::symlink_metadata(&path).is_ok() && !paths.contains(&path) {
-                    paths.push(path);
-                }
+    for install in installations() {
+        let data = install.join("Data/itemsmod.ini");
+        let old = install.join("itemsmod.ini");
+        let modified = |path: &Path| std::fs::symlink_metadata(path).ok()?.modified().ok();
+        let pair = if matches!((modified(&data), modified(&old)), (Some(a), Some(b)) if b > a) {
+            [old, data]
+        } else {
+            [data, old]
+        };
+        for path in pair {
+            if std::fs::symlink_metadata(&path).is_ok() && !paths.contains(&path) {
+                paths.push(path);
             }
         }
     }
