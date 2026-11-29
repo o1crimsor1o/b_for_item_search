@@ -5,9 +5,6 @@ const COMMANDS: &[&str] = &[
     "pick_source",
     "refresh_inventory",
     "open_wiki_page",
-    "open_mod_config",
-    "preview_mod_config",
-    "apply_mod_config",
 ];
 
 fn main() {

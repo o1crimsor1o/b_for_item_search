@@ -82,7 +82,7 @@ if (savedView.type && CATEGORY_ORDER.includes(savedView.type)) {
 }
 const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
 let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
-const views = ["inventory", "characters", "config"];
+const views = ["inventory", "characters"];
 let activeView = views.includes(savedView.view) ? savedView.view : "inventory";
 if ((savedView.sort?.key === "name" || savedView.sort?.key === "total" || savedView.sort?.key?.startsWith?.("character:")) && [1, -1].includes(savedView.sort.dir)) {
   state.sort = savedView.sort;
@@ -579,10 +579,10 @@ el.help.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "F1" && !document.getElementById("config-review").open) {
+  if (event.key === "F1") {
     event.preventDefault();
     showHelp();
-  } else if (el.help.open || confirmImport.open || document.getElementById("config-review").open || importing) {
+  } else if (el.help.open || confirmImport.open || importing) {
     return;
   } else if (event.key === "F5" || (event.ctrlKey && event.key.toLowerCase() === "r")) {
     event.preventDefault();

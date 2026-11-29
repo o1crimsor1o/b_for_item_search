@@ -16,7 +16,6 @@ use crate::settings;
 pub struct AppState {
     folder: Mutex<Option<PathBuf>>,
     pending: std::sync::Arc<Mutex<Option<PendingImport>>>,
-    config: Mutex<Option<crate::config::Editor>>,
 }
 
 impl AppState {
@@ -24,7 +23,6 @@ impl AppState {
         Self {
             folder: Mutex::new(folder),
             pending: Default::default(),
-            config: Default::default(),
         }
     }
 
@@ -205,63 +203,4 @@ pub async fn open_wiki_page(page: u32) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || crate::wiki::open(page))
         .await
         .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn open_mod_config(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    manual: bool,
-    game_mod: crate::config::Mod,
-) -> Result<Option<crate::config::View>, String> {
-    let path = if manual {
-        let Some(picked) = app
-            .dialog()
-            .file()
-            .add_filter("Mod configuration", &["json"])
-            .blocking_pick_file()
-        else {
-            return Ok(None);
-        };
-        picked.into_path().map_err(|error| error.to_string())?
-    } else {
-        crate::steam::mod_config(game_mod.filename()).ok_or_else(|| {
-            format!(
-                "{} was not found in Steam. Use Pick config file.",
-                game_mod.filename()
-            )
-        })?
-    };
-    let editor = crate::config::Editor::load(&path, game_mod)?;
-    let view = editor.view();
-    *state.config.lock().map_err(|error| error.to_string())? = Some(editor);
-    Ok(Some(view))
-}
-
-#[tauri::command]
-pub async fn preview_mod_config(
-    state: State<'_, AppState>,
-    changes: std::collections::BTreeMap<String, serde_json::Value>,
-) -> Result<crate::config::Preview, String> {
-    state
-        .config
-        .lock()
-        .map_err(|error| error.to_string())?
-        .as_mut()
-        .ok_or("Open a mod configuration first")?
-        .preview(changes)
-}
-
-#[tauri::command]
-pub async fn apply_mod_config(
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<crate::config::View, String> {
-    state
-        .config
-        .lock()
-        .map_err(|error| error.to_string())?
-        .as_mut()
-        .ok_or("Open a mod configuration first")?
-        .apply(&id)
 }

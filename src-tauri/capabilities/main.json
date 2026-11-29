@@ -6,9 +6,6 @@
   "permissions": [
     "allow-current-folder",
     "allow-pick-folder",
-    "allow-load-inventory", "allow-pick-source", "allow-refresh-inventory", "allow-open-wiki-page",
-    "allow-open-mod-config",
-    "allow-preview-mod-config",
-    "allow-apply-mod-config"
+    "allow-load-inventory", "allow-pick-source", "allow-refresh-inventory", "allow-open-wiki-page"
   ]
 }

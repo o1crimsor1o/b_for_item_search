@@ -39,7 +39,7 @@ fn regular(meta: &Metadata) -> bool {
     meta.is_file()
 }
 
-pub(crate) fn open_regular(path: &Path) -> Result<File> {
+fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
