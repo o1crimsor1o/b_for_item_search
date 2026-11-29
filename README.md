@@ -25,7 +25,7 @@
 | **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
 | **Refresh-triggered imports** | Locate the Steam dump automatically or choose an export manually. Each character keeps one current imported snapshot. |
 | **Fallout Wiki references** | Open verified item pages in your browser. The app selects links from a bundled catalog. |
-| **Mod settings** | Edit Better Inventory and Improved Pipboy Stats settings, preview the changes, and apply with an automatic backup. |
+| **Mod settings** | Edit Better Inventory, Improved Pipboy Stats, and Improved Workbench settings, preview the changes, and apply with an automatic backup. |
 | **Character snapshots** | See whether each snapshot was imported or read from a saved file, along with its update time. |
 | **Tells you what it skipped** | Broken, oversized or unrecognised files are listed in a warning instead of being silently ignored. |
 
@@ -119,7 +119,7 @@ The Inventory tab remembers category visibility, collapsed sections, search, cha
 
 ## Mod settings
 
-Choose Better Inventory or Improved Pipboy Stats in the Mod settings tab, then use **Find in Steam** or **Pick config file**. Preview the current and proposed configuration, then choose **Back up and apply**. The app preserves other settings, keeps a timestamped copy beside the config, and stops if another program changed the file after you opened it.
+Choose a supported mod in the Mod settings tab, then use **Find in Steam** or **Pick config file**. Preview the current and proposed configuration, then choose **Back up and apply**. The app preserves other settings, keeps a timestamped copy beside the config, and stops if another program changed the file after you opened it.
 
 ## Security
 

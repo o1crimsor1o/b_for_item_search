@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Add the Improved Workbench editor, including crafting rules, repair, legendary mod tracking, perk cards, and layout.
+- Preserve nested configuration values and craft-rule order when applying changes.
+
 ## 0.6.0
 
 - Edit Improved Pipboy Stats hotkeys, heading text, hide lists, and perk and curve-table mappings.

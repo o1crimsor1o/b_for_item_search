@@ -1,4 +1,5 @@
 mod jsonc;
+mod workbench;
 
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -16,6 +17,7 @@ const MAX_BYTES: u64 = 256 * 1024;
 pub enum Mod {
     BetterInventory,
     ImprovedPipboyStats,
+    ImprovedWorkbench,
 }
 
 impl Mod {
@@ -23,11 +25,12 @@ impl Mod {
         match self {
             Self::BetterInventory => "BetterInventoryConfig.json",
             Self::ImprovedPipboyStats => "ImprovedPipboyStatsConfig.json",
+            Self::ImprovedWorkbench => "ImprovedWorkbenchConfig.json",
         }
     }
 
     fn comments(self) -> bool {
-        matches!(self, Self::ImprovedPipboyStats)
+        !matches!(self, Self::BetterInventory)
     }
 
     fn fields(self) -> &'static [Definition] {
@@ -55,6 +58,7 @@ impl Mod {
                     Kind::Toggle(false),
                 ),
             ],
+            Self::ImprovedWorkbench => workbench::FIELDS,
             Self::ImprovedPipboyStats => &[
                 (
                     "EnableHotkeyTabChanges",
@@ -88,6 +92,12 @@ enum Kind {
     Text(&'static str),
     List,
     Map(bool),
+    Integer(i64, i64, i64),
+    Number(f64, f64, f64),
+    Alignment(&'static str),
+    Color(&'static str),
+    QuantityMap,
+    OptionalList,
 }
 
 impl Kind {
@@ -95,7 +105,12 @@ impl Kind {
         match self {
             Self::Toggle(_) => "toggle",
             Self::Text(_) => "text",
-            Self::List => "list",
+            Self::List | Self::OptionalList => "list",
+            Self::Integer(..) => "integer",
+            Self::Number(..) => "number",
+            Self::Alignment(_) => "alignment",
+            Self::Color(_) => "color",
+            Self::QuantityMap => "quantityMap",
             Self::Map(false) => "textMap",
             Self::Map(true) => "listMap",
         }
@@ -105,7 +120,10 @@ impl Kind {
         match self {
             Self::Toggle(value) => value.into(),
             Self::Text(value) => value.into(),
-            Self::List => Value::Array(Vec::new()),
+            Self::List | Self::OptionalList | Self::QuantityMap => Value::Array(Vec::new()),
+            Self::Integer(value, _, _) => value.into(),
+            Self::Number(value, _, _) => value.into(),
+            Self::Alignment(value) | Self::Color(value) => value.into(),
             Self::Map(_) => Value::Object(Default::default()),
         }
     }
@@ -114,7 +132,31 @@ impl Kind {
         match self {
             Self::Toggle(_) => value.is_boolean(),
             Self::Text(_) => value.as_str().is_some_and(|text| text.len() <= 16 * 1024),
-            Self::List => value.as_array().is_some_and(|entries| {
+            Self::Integer(_, minimum, maximum) => value
+                .as_i64()
+                .is_some_and(|number| (minimum..=maximum).contains(&number)),
+            Self::Number(_, minimum, maximum) => value
+                .as_f64()
+                .is_some_and(|number| (minimum..=maximum).contains(&number)),
+            Self::Alignment(_) => matches!(value.as_str(), Some("left" | "center" | "right")),
+            Self::Color(_) => {
+                let number = value.as_u64().or_else(|| {
+                    let text = value.as_str()?;
+                    match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+                        Some(hex) => u64::from_str_radix(hex, 16).ok(),
+                        None => text.parse().ok(),
+                    }
+                });
+                number.is_some_and(|rgb| rgb <= 0xffffff)
+            }
+            Self::QuantityMap => value.as_object().is_some_and(|entries| {
+                entries.iter().all(|(key, value)| {
+                    !key.trim().is_empty()
+                        && key.len() <= 16 * 1024
+                        && Self::Integer(1, 1, 255).accepts(value)
+                })
+            }),
+            Self::List | Self::OptionalList => value.as_array().is_some_and(|entries| {
                 entries.iter().all(|entry| {
                     entry
                         .as_str()
@@ -140,6 +182,9 @@ pub struct Field {
     kind: &'static str,
     value: Value,
     default: Option<Value>,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+    group: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -190,15 +235,29 @@ fn resolve(path: &Path, game_mod: Mod) -> Result<PathBuf> {
     Ok(canonical.join(name))
 }
 
+fn field_value<'a>(value: &'a Value, path: &str) -> Result<Option<&'a Value>> {
+    let mut current = value;
+    for name in path.split('.') {
+        let fields = current
+            .as_object()
+            .ok_or_else(|| format!("Expected an object for {path}"))?;
+        let Some(next) = fields.get(name) else {
+            return Ok(None);
+        };
+        current = next;
+    }
+    Ok(Some(current))
+}
+
 impl Editor {
     pub fn load(path: &Path, game_mod: Mod) -> Result<Self> {
         let path = resolve(path, game_mod)?;
         let original = read(&path)?;
         let value = jsonc::parse(&original, game_mod.comments())
             .map_err(|error| format!("Invalid config: {error}"))?;
-        let fields = value.as_object().ok_or("Expected a configuration object")?;
+        value.as_object().ok_or("Expected a configuration object")?;
         for (key, _, kind) in game_mod.fields() {
-            if fields.get(*key).is_some_and(|value| {
+            if field_value(&value, key)?.is_some_and(|value| {
                 !(kind.accepts(value) || game_mod.comments() && value.is_null())
             }) {
                 return Err(format!("Invalid value for {key}"));
@@ -225,18 +284,50 @@ impl Editor {
                     label,
                     kind: kind.name(),
                     value: self.current(key, kind),
-                    default: (!matches!(kind, Kind::Map(_))).then(|| kind.default()),
+                    default: (!matches!(
+                        kind,
+                        Kind::Map(_) | Kind::QuantityMap | Kind::OptionalList
+                    ))
+                    .then(|| kind.default()),
+                    minimum: match kind {
+                        Kind::Integer(_, minimum, _) => Some(minimum as f64),
+                        Kind::Number(_, minimum, _) => Some(minimum),
+                        _ => None,
+                    },
+                    maximum: match kind {
+                        Kind::Integer(_, _, maximum) => Some(maximum as f64),
+                        Kind::Number(_, _, maximum) => Some(maximum),
+                        _ => None,
+                    },
+                    group: match key.split_once('.').map(|(group, _)| group) {
+                        Some("customCraftAmount") => Some("Custom craft quantities"),
+                        Some("legendaryModTrackingConfig") => Some("Legendary mod tracking"),
+                        Some("autoUseRepairKit") => Some("Automatic repair"),
+                        Some("perkCardsConfig") => Some("Perk-card display"),
+                        Some("uiConfig") => Some("Workbench layout"),
+                        _ => None,
+                    },
                 })
                 .collect(),
         }
     }
 
     fn current(&self, key: &str, kind: Kind) -> Value {
-        self.value
-            .get(key)
-            .filter(|value| !value.is_null())
-            .cloned()
-            .unwrap_or_else(|| kind.default())
+        let value = field_value(&self.value, key)
+            .ok()
+            .flatten()
+            .filter(|value| !value.is_null());
+        if matches!(kind, Kind::QuantityMap) {
+            return Value::Array(
+                value
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                    .map(|(name, quantity)| serde_json::json!([name, quantity]))
+                    .collect(),
+            );
+        }
+        value.cloned().unwrap_or_else(|| kind.default())
     }
 
     pub fn preview(&mut self, mut changes: BTreeMap<String, Value>) -> Result<Preview> {
@@ -248,20 +339,49 @@ impl Editor {
                 .iter()
                 .find(|(field, _, _)| field == key)
                 .ok_or_else(|| format!("Unknown configuration setting: {key}"))?;
-            if !kind.accepts(value) {
+            if !matches!(kind, Kind::QuantityMap) && !kind.accepts(value) {
                 return Err(format!("Invalid value for {key}"));
             }
         }
         for (key, _, kind) in self.game_mod.fields() {
-            if changes
-                .get(*key)
-                .is_some_and(|new| *new == self.current(key, *kind))
-            {
+            if changes.get(*key).is_some_and(|new| {
+                let current = self.current(key, *kind);
+                if matches!(kind, Kind::Number(..)) {
+                    new.as_f64() == current.as_f64()
+                } else {
+                    *new == current
+                }
+            }) {
                 changes.remove(*key);
             }
         }
         if changes.is_empty() {
             return Err("No settings changed".into());
+        }
+        for (key, _, kind) in self.game_mod.fields() {
+            if matches!(kind, Kind::QuantityMap) {
+                let Some(value) = changes.get_mut(*key) else {
+                    continue;
+                };
+                let mut object = serde_json::Map::new();
+                let entries = value
+                    .as_array()
+                    .ok_or_else(|| format!("Invalid ordered entries for {key}"))?;
+                for entry in entries {
+                    let pair = entry
+                        .as_array()
+                        .filter(|pair| pair.len() == 2)
+                        .ok_or("Expected a pattern and quantity")?;
+                    let pattern = pair[0].as_str().ok_or("Expected a quantity pattern")?;
+                    if object.insert(pattern.to_owned(), pair[1].clone()).is_some() {
+                        return Err(format!("Duplicate quantity pattern: {pattern}"));
+                    }
+                }
+                *value = Value::Object(object);
+                if !kind.accepts(value) {
+                    return Err(format!("Invalid value for {key}"));
+                }
+            }
         }
         let after = jsonc::edit(&self.original, self.game_mod.comments(), changes)?;
         jsonc::parse(&after, self.game_mod.comments())?;
@@ -454,6 +574,56 @@ mod tests {
             .unwrap();
         editor.apply(&preview.id).unwrap();
         assert_eq!(editor.value["CurveDataDirectories"], valid);
+    }
+
+    #[test]
+    fn workbench_updates_nested_fields_and_keeps_pattern_order() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(Mod::ImprovedWorkbench.filename());
+        let original = r#"{
+  "customCraftAmount": {
+    // Order matters when patterns overlap.
+    "itemNames": {"z.*": 3, "a.*": 2},
+    "futureOption": {"label": "preserve me"}
+  },
+  "perkCardsConfig": {"enabled": true}
+}"#;
+        fs::write(&path, original).unwrap();
+        let mut editor = Editor::load(&path, Mod::ImprovedWorkbench).unwrap();
+        assert_eq!(
+            editor.current("customCraftAmount.itemNames", Kind::QuantityMap),
+            serde_json::json!([["z.*", 3], ["a.*", 2]])
+        );
+        let invalid = BTreeMap::from([("defaultCraftAmount".into(), 256.into())]);
+        assert!(editor.preview(invalid).is_err());
+        let duplicate = BTreeMap::from([(
+            "customCraftAmount.itemNames".into(),
+            serde_json::json!([["same", 1], ["same", 2]]),
+        )]);
+        assert!(editor.preview(duplicate).is_err());
+        let preview = editor
+            .preview(BTreeMap::from([
+                (
+                    "customCraftAmount.itemNames".into(),
+                    serde_json::json!([["z.*", 4], ["a.*", 2]]),
+                ),
+                ("customCraftAmount.enabled".into(), true.into()),
+                ("legendaryModTrackingConfig.enabled".into(), false.into()),
+            ]))
+            .unwrap();
+        assert!(preview.after.contains(r#""itemNames": {"z.*":4,"a.*":2}"#));
+        assert!(preview
+            .after
+            .contains("// Order matters when patterns overlap."));
+        assert!(preview
+            .after
+            .contains(r#""futureOption": {"label": "preserve me"}"#));
+        assert!(preview
+            .after
+            .contains(r#""perkCardsConfig": {"enabled": true}"#));
+        editor.apply(&preview.id).unwrap();
+        assert_eq!(editor.value["legendaryModTrackingConfig"]["enabled"], false);
+        assert_eq!(editor.value["customCraftAmount"]["enabled"], true);
     }
 
     #[test]

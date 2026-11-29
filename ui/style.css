@@ -463,7 +463,7 @@ td.total .count { color: var(--accent); }
   padding: .55rem;
   border: 1px solid var(--line);
 }
-.config-map-row input[type="text"] {
+.config-controls input:is([type="text"], [type="number"]) {
   max-width: 100%;
   min-width: 0;
   color: var(--text);
@@ -471,3 +471,10 @@ td.total .count { color: var(--accent); }
   border: 1px solid var(--line);
   padding: .35rem;
 }
+
+.config-controls details {
+  margin-block: .6rem;
+  padding: .5rem .7rem;
+  border: 1px solid var(--line);
+}
+.config-controls summary { cursor: pointer; }
