@@ -9,6 +9,7 @@
 - Add a keyboard-driven terminal client for Linux and Windows with search, filters, export, and snapshot management.
 - Install `b-for-item-search-gui` and `b-for-item-search-tui` side by side. A shared startup lock allows one interactive client per user profile.
 - Preview the auto-detected dump's character, level, and freshness before importing.
+- Confirm the snapshot policy: skip unchanged dumps and replace the full saved snapshot on Overwrite.
 - Confirm snapshot removal, back up imported snapshots, and restore into a new folder.
 - Add About with build, library, memory, and diagnostic reports.
 - Animate brahmin in About, empty views, and Refresh feedback. One preference controls all desktop motion.

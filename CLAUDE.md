@@ -93,7 +93,8 @@ The Tauri identifier `io.github.o1crimsor1o.inventoryviewer` keeps the existing 
 Windows and Linux share validation, storage, confirmation, and the same UI. Steam discovery supplies
 platform-specific roots. Startup and folder selection load saved data. Refresh alone imports one snapshot
 per case-insensitive character name. Exact names from the same source refresh silently unless the new
-inventory is empty. Conflicts offer Overwrite and Cancel. The source stays read-only and settings and
+inventory is empty. Each dump is a complete snapshot. Refresh skips unchanged data. Confirmed replacements
+use Overwrite to replace the whole snapshot or Cancel to keep the saved copy. The source stays read-only and settings and
 managed snapshots use CRLF. Auto-detect validates the Steam candidates in priority order and reports the first
 valid character, level, and status. It compares source hashes and timestamps and writes no snapshot.
 

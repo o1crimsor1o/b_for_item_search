@@ -119,7 +119,8 @@ Press Refresh to import the current Invent-O-Matic dump from Steam.
 Use Choose source file to set the exact dump path or Auto-detect to preview the Steam candidate, character, level, and freshness.
 Refresh shows the path it used.
 An import saves a CRLF snapshot in the chosen folder.
-Conflicting or empty replacements require confirmation.
+Each dump is a complete snapshot. Refresh skips unchanged data.
+Conflicting or empty replacements require confirmation. Choose Overwrite to replace the full saved snapshot, or Cancel to keep it.
 .SH ABOUT
 About shows the app version, build revision, Rust compiler, library and webview versions, and main-process resident memory.
 Copy the diagnostic log or request system information, which may include the detected game installation path.

@@ -12,7 +12,7 @@ These dumps use fictional characters and items. Counts are raw entries across pl
 
 ## Smoke-test scenarios
 
-- Import Aster and Birch into a temporary snapshots folder. Refresh Aster with a changed copy and verify Birch stays intact.
+- Import Aster and Birch into a temporary snapshots folder. Refresh Aster unchanged, then with a changed copy. Check that the unchanged refresh skips the write, the changed refresh replaces the entire Aster snapshot, and Birch stays intact. Use a different source file for Aster to check that Cancel keeps the saved snapshot and Overwrite replaces it.
 - Use Dogwood to exercise a larger comparison. Apply the same filters and row selection in both clients, then compare CSV, JSON, and TXT outputs.
 - Open Elm to check an empty inventory. To exercise empty-replacement confirmation, make a temporary copy of a populated fixture and empty both arrays while keeping its character name and level.
 

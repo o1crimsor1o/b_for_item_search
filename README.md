@@ -81,6 +81,8 @@ Open **Details → Choose item image** to attach a local Fallout item image as P
 
 ### Snapshots, diagnostics, and motion
 
+Each dump is a complete snapshot. Refresh skips unchanged data and replaces the saved snapshot after a valid update. When a replacement needs confirmation, choose **Overwrite** to use the incoming snapshot or **Cancel** to keep the saved one.
+
 Imported snapshots take precedence over manually copied dumps for the same character. Among manually copied dumps, the newest file wins. Removing an imported copy can reveal an older manually copied dump.
 
 **Back up snapshots** writes the imported copies in the current scan to a new `.bfisbackup` file, up to 128 MiB. **Restore backup** opens a new folder under the location you choose and preserves record IDs and import times. Back up manually copied dumps by copying their files.

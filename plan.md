@@ -122,7 +122,7 @@ The working tree uses one shared Rust implementation for search, categories, qua
 
 ### Goal
 
-Implemented in `src-tauri/src/steam.rs`, `import.rs`, `commands.rs`, `settings.rs`, and `ui/app.js`. Current storage uses managed snapshot files and app settings. Merge and hands-on platform checks remain follow-ups.
+Implemented in `src-tauri/src/steam.rs`, `import.rs`, `commands.rs`, `settings.rs`, and `ui/app.js`. Current storage uses managed snapshot files and app settings. Hands-on platform checks remain open.
 
 When the user presses **Refresh**, detect and import the current Invent-O-Matic dump. Avoid a continuously running watcher and unnecessary background CPU activity.
 
@@ -182,8 +182,7 @@ When the user presses **Refresh**, detect and import the current Invent-O-Matic 
 ### Same-name collisions (decided)
 
 - When an import targets a character name that already exists as a distinct record — including case-only differences — show a confirmation dialog instead of failing silently or overwriting blindly.
-- Dialog options: **Overwrite** (replace the existing character's data with the new dump), **Merge** (reconcile the new items into the existing character's inventory), and **Cancel** (leave everything unchanged).
-- Merge may be more complex (quantity reconciliation, duplicate handling); it is acceptable to ship Overwrite/Cancel first and add Merge in a follow-up, documented as such.
+- Offer **Overwrite** to replace the saved snapshot or **Cancel** to keep it. Each dump is a complete snapshot. Skip unchanged content and use the existing confirmation rules for replacements.
 - The dialog states both names/levels and the import date of the existing record so the user can decide with full information.
 
 ### Destructive-action confirmations (decided)
@@ -225,7 +224,7 @@ When the user presses **Refresh**, detect and import the current Invent-O-Matic 
 - Import a fake dump written in partial chunks; confirm it is not imported until complete and valid.
 - Change the character name and confirm a separate character dump is created.
 - Import a second character's dump and confirm the first character's data is untouched; refresh the first character and confirm only its data is replaced (snapshot policy, section 6).
-- Test the same-name collision dialog: an exact name from a different source and a case-only difference (`CRiMSOR` vs `crimsor`) must both trigger it on both platforms. Check that a normal exact-name refresh from the same source proceeds automatically. Exercise Overwrite and Cancel, and add coverage for Merge when it ships.
+- Test the same-name collision dialog: an exact name from a different source and a case-only difference (`CRiMSOR` vs `crimsor`) must both trigger it on both platforms. Check that a normal exact-name refresh from the same source proceeds automatically. Exercise Overwrite and Cancel.
 - Test that no startup import occurs and imports happen only on Refresh.
 - Test hostile names such as `../evil`, `CON`, and names containing control characters.
 - Test each validation limit from section 2 (file size, nesting, string/array lengths, numeric bounds) with both a violating input and a just-within-bound input.
@@ -357,11 +356,10 @@ Before merging:
 2. Verify the Debian and Fedora recipes on native package builders before publishing those packages.
 3. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
 
-The header, About, empty views, and Refresh feedback use the bundled animated brahmin. Startup and error-specific poses remain ideas for later artwork. Merge reconciliation stays open under section 11.
+The header, About, empty views, and Refresh feedback use the bundled animated brahmin. Startup and error-specific poses remain ideas for later artwork.
 
 ## 11. Open questions / decisions to confirm
 
 > **Agent instruction:** for each item below, the affected feature is deferred until the user answers. Proposing a concrete recommendation in a PR description is welcome; guessing is not.
 
-- Merge semantics for the same-name collision dialog: exact reconciliation rules (quantities, duplicates, categories) — define when Merge is implemented. Until then, ship Overwrite/Cancel only.
 - Brahmin art style details (color palette matching existing branding, level of anthropomorphism, animation durations) — settle at the character-sheet sketch step in section 1b.
