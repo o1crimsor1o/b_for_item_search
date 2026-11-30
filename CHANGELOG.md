@@ -20,9 +20,14 @@
 - Build the Arch package with the system Tauri CLI. Add local Debian and Fedora RPM recipes for both clients.
 - Update Ratatui to 0.30.2 and Crossterm to 0.29.0. Resolve the terminal layout cache to `lru` 0.18.5.
 
+### Internals
+
+- Share inventory search, category grouping, quantities, sorting, and CSV/JSON/TXT formatting across the desktop and terminal clients.
+- Tie desktop view and export requests to the loaded inventory revision. Discard older view responses when filters change.
+
 ### Verification
 
-- Pass lint and shared tests with 34 passing and one real-dump test ignored. Complete the Linux TUI smoke test and produce both Windows installers.
+- Pass lint and shared tests with 36 passing and one real-dump test ignored. Complete the Linux TUI smoke test and produce both Windows installers.
 - Leave native Windows runtime, desktop parity, and Debian and Fedora package builds open. See the [verification matrix](plan.md#build-and-verification-status).
 
 ## 0.10.1

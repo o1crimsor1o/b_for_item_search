@@ -4,9 +4,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Row as TableRow, Table, Wrap};
 use ratatui::Frame;
 
-use super::view::{Location, Row, View, CATEGORIES};
+use super::view::Row;
 use super::{App, Modal, Screen};
 use crate::inventory::model::{Comparison, ItemRow};
+use crate::inventory::view::{Location, Query, CATEGORIES};
 
 const ACCENT: Color = Color::LightMagenta;
 const DIM: Color = Color::Gray;
@@ -81,10 +82,10 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
             let labels = CATEGORIES
                 .iter()
                 .enumerate()
-                .map(|(index, label)| {
+                .map(|(index, (_, label))| {
                     format!(
                         "[{}] {label}",
-                        if app.view.hidden.contains(&index) {
+                        if app.view.rules.hidden.contains(&index) {
                             ' '
                         } else {
                             'x'
@@ -145,10 +146,14 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
         format!(
             "{} matching items  •  {}  •  {}{}{}",
             app.rows.as_ref().map_or(0, |rows| rows.matches.len()),
-            app.view.location.label(),
-            app.view.sort.label(),
-            if app.view.shared { "  •  shared" } else { "" },
-            if app.view.legendary {
+            app.view.rules.location.label(),
+            app.view.rules.sort.label(),
+            if app.view.rules.shared {
+                "  •  shared"
+            } else {
+                ""
+            },
+            if app.view.rules.legendary {
                 "  •  legendary"
             } else {
                 ""
@@ -332,13 +337,14 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
         );
         return;
     };
-    let query = if app.view.query.is_empty() {
+    let query = if app.view.rules.query.is_empty() {
         String::new()
     } else {
-        format!(" · {}", oneline(&app.view.query))
+        format!(" · {}", oneline(&app.view.rules.query))
     };
     let filter = app
         .view
+        .rules
         .character
         .as_deref()
         .map_or_else(String::new, |name| format!(" · {}", oneline(name)));
@@ -349,7 +355,7 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
     }
     let [table_area, detail_area] =
         Layout::vertical([Constraint::Min(3), Constraint::Length(3)]).areas(area);
-    let names = app.view.names(data);
+    let names = app.view.rules.names(data);
     let max_columns = usize::from(table_area.width.saturating_sub(34) / 14);
     let names = names
         .iter()
@@ -378,7 +384,7 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
                     } else {
                         '▾'
                     };
-                    let label = format!("{arrow} {} ({count})", CATEGORIES[*category]);
+                    let label = format!("{arrow} {} ({count})", CATEGORIES[*category].1);
                     let style = if selected_line {
                         selected()
                     } else {
@@ -397,12 +403,14 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
                     } else {
                         "[ ]"
                     };
-                    let mut cells =
-                        vec![format!("{mark} {name}"), app.view.total(item).to_string()];
+                    let mut cells = vec![
+                        format!("{mark} {name}"),
+                        app.view.rules.total(item).to_string(),
+                    ];
                     cells.extend(
                         names
                             .iter()
-                            .map(|name| app.view.holding(item, name).to_string()),
+                            .map(|name| app.view.rules.holding(item, name).to_string()),
                     );
                     let row = TableRow::new(cells);
                     if selected_line {
@@ -427,7 +435,7 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
         |item| {
             format!(
                 "{} · i Details · w Wiki",
-                item_details(&app.view, data, item)
+                item_details(&app.view.rules, data, item)
                     .lines()
                     .next()
                     .unwrap_or_default()
@@ -440,7 +448,7 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
     );
 }
 
-pub fn item_details(view: &View, data: &Comparison, item: &ItemRow) -> String {
+pub fn item_details(view: &Query, data: &Comparison, item: &ItemRow) -> String {
     let mut header = item.name.clone();
     if let Some(stars) = item.stars {
         header.push_str(&format!(" · {stars}★"));

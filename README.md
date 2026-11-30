@@ -61,7 +61,7 @@ The terminal uses typed paths. Press <kbd>←</kbd> or <kbd>→</kbd> to move th
 
 ### Export inventory
 
-**Filtered results** exports every row matching the current filters, including collapsed categories.
+**Filtered results** exports every row matching the current filters, including collapsed categories. The desktop and terminal produce the same file contents for the same inventory, filters, and selection.
 Tick the **Select** boxes for a subset, or use **Select filtered** to select every matching row.
 **Selected rows** exports the checked rows that still match the filters. **Clear selection** returns to
 filtered export. Reopening the saved inventory clears the selection.
@@ -189,7 +189,7 @@ The Linux GUI needs WebKitGTK 4.1 and the GTK development libraries. For native 
 | `make win-gui` / `make win-tui` | One Windows NSIS installer |
 | `make lint test` | Formatting, Clippy, and shared backend and TUI tests |
 
-Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the Tauri release targets to verify the embedded frontend and content security policy. The frontend uses HTML, CSS, and JavaScript with no Node build step.
+Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the Tauri release targets to verify the embedded frontend and content security policy. The frontend uses HTML, CSS, and JavaScript with no Node build step. Both clients use the same Rust search, category, quantity, sorting, and export rules.
 
 ### Windows cross-build
 

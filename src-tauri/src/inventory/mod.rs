@@ -3,8 +3,10 @@
 //!
 //! This module has no Tauri dependency so it can be tested in isolation.
 
+pub mod export;
 pub mod model;
 pub mod types;
+pub mod view;
 
 use std::collections::BTreeMap;
 use std::fs;

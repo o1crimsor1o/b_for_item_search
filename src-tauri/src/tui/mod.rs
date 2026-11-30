@@ -14,8 +14,12 @@ use crossterm::execute;
 
 use crate::import::{Import, Prepared};
 use crate::inventory::model::Comparison;
+use crate::inventory::{
+    export::ExportFormat,
+    view::{Sort, CATEGORIES},
+};
 use crate::{diagnostics, settings, workflow};
-use view::{ExportFormat, Row, Rows, Sort, View, CATEGORIES};
+use view::{Row, Rows, View};
 
 const HELP: &str = "Inventory\n  ↑ ↓, PgUp PgDn  Browse   ← →  Character columns   Enter  Toggle group\n  / or Ctrl+F      Search item names and effects (stars:3 or 3 star)\n  c  Categories    f  Character filter    l  Inventory / stash\n  s  Sort order    S  Sort by character    h  Shared items    g  Legendary only\n  + / -  Expand / collapse all   w  Open the selected item's wiki page\n  Space  Select row   A  Select filtered   x  Clear   z  Toggle export scope\n  e / E / T  Export CSV / JSON / TXT   i  Selected item details\n\nDumps\n  o or Ctrl+O  Choose folder    p  Choose source file    a  Steam auto-detect\n  F5 or r  Refresh from the source   Tab  Switch Inventory / Characters\n  d  Remove selected imported snapshot   b  Backup   u  Restore\n\nAbout\n  F2  Build details and memory   F3  Diagnostic log   F4  System info\n  v  Toggle verbose diagnostics   e  Save the open report as text\n  !  Folder warnings   F1 or ?  Help   Esc  Go back or clear search   q  Quit";
 
@@ -124,7 +128,10 @@ impl App {
             None => None,
         };
         if let Some(data) = &self.data {
-            for name in [&mut self.view.character, &mut self.view.sort_character] {
+            for name in [
+                &mut self.view.rules.character,
+                &mut self.view.rules.sort_character,
+            ] {
                 if let Some(saved) = name {
                     *name = data
                         .characters
@@ -145,11 +152,9 @@ impl App {
 
     fn update_rows(&mut self) {
         self.rows = self.data.as_ref().map(|data| self.view.rows(data));
-        self.column_offset = self.column_offset.min(
-            self.data
-                .as_ref()
-                .map_or(0, |data| self.view.names(data).len().saturating_sub(1)),
-        );
+        self.column_offset = self.column_offset.min(self.data.as_ref().map_or(0, |data| {
+            self.view.rules.names(data).len().saturating_sub(1)
+        }));
         self.selection = self.selection.min(self.main_len().saturating_sub(1));
     }
 
@@ -176,7 +181,7 @@ impl App {
 
     fn finish_input(&mut self, action: Input, text: String) -> Result<()> {
         if matches!(action, Input::Search) {
-            self.view.query = text;
+            self.view.rules.query = text;
             self.selection = 0;
             self.update_rows();
             save_view(&self.view);
@@ -207,7 +212,7 @@ impl App {
                     );
                 }
                 let path = std::path::absolute(&path).map_err(|err| err.to_string())?;
-                let content = self.view.export(data, &matches, format)?;
+                let content = self.view.rules.export(data, &matches, format)?;
                 write_new(&path, &content)?;
                 self.status = format!("Exported {} rows to {}.", matches.len(), path.display());
             }
@@ -482,16 +487,16 @@ impl App {
                 let category = self.menu_selection;
                 match key.code {
                     Char(' ') | Enter => {
-                        if !self.view.hidden.remove(&category) {
-                            self.view.hidden.insert(category);
+                        if !self.view.rules.hidden.remove(&category) {
+                            self.view.rules.hidden.insert(category);
                         }
                     }
                     Char('o') => {
-                        self.view.hidden = (0..CATEGORIES.len())
+                        self.view.rules.hidden = (0..CATEGORIES.len())
                             .filter(|index| *index != category)
                             .collect()
                     }
-                    Char('a') => self.view.hidden.clear(),
+                    Char('a') => self.view.rules.hidden.clear(),
                     _ => return Ok(false),
                 }
             }
@@ -502,14 +507,14 @@ impl App {
                     .and_then(|index| self.data.as_ref()?.characters.get(index))
                     .map(|c| c.name.clone());
                 if *sort {
-                    self.view.sort_character = name;
-                    self.view.sort = if self.view.sort_character.is_some() {
+                    self.view.rules.sort_character = name;
+                    self.view.rules.sort = if self.view.rules.sort_character.is_some() {
                         Sort::Character
                     } else {
                         Sort::Name
                     };
                 } else {
-                    self.view.character = name;
+                    self.view.rules.character = name;
                 }
                 self.selection = 0;
                 self.screen = Screen::Main;
@@ -545,7 +550,11 @@ impl App {
     fn main_key(&mut self, key: KeyCode) -> Result<bool> {
         use KeyCode::{Char, Enter, Esc, F};
         match key {
-            Char('/') => self.prompt("Search inventory", self.view.query.clone(), Input::Search),
+            Char('/') => self.prompt(
+                "Search inventory",
+                self.view.rules.query.clone(),
+                Input::Search,
+            ),
             Char('o') => self.prompt("Snapshots folder path", String::new(), Input::Folder),
             Char('p') => self.prompt("Extractor dump file path", String::new(), Input::Source),
             Char('a') => self.auto_detect()?,
@@ -557,9 +566,9 @@ impl App {
             Char('f' | 'S') => {
                 let sort = key == Char('S');
                 let name = if sort {
-                    &self.view.sort_character
+                    &self.view.rules.sort_character
                 } else {
-                    &self.view.character
+                    &self.view.rules.character
                 };
                 self.menu_selection = name
                     .as_ref()
@@ -639,7 +648,8 @@ impl App {
             )?,
             Char('i') => {
                 let item = self.item().ok_or("Select an inventory item.")?;
-                let text = render::item_details(&self.view, self.data.as_ref().unwrap(), item);
+                let text =
+                    render::item_details(&self.view.rules, self.data.as_ref().unwrap(), item);
                 self.report("Item details", text);
             }
             KeyCode::Left => {
@@ -647,20 +657,19 @@ impl App {
                 return Ok(false);
             }
             KeyCode::Right => {
-                let last = self
-                    .data
-                    .as_ref()
-                    .map_or(0, |data| self.view.names(data).len().saturating_sub(1));
+                let last = self.data.as_ref().map_or(0, |data| {
+                    self.view.rules.names(data).len().saturating_sub(1)
+                });
                 self.column_offset = self.column_offset.saturating_add(1).min(last);
                 return Ok(false);
             }
-            Char('l') => self.view.location = self.view.location.next(),
-            Char('s') => self.view.sort = self.view.sort.next(),
-            Char('h') => self.view.shared = !self.view.shared,
-            Char('g') => self.view.legendary = !self.view.legendary,
+            Char('l') => self.view.rules.location = self.view.rules.location.next(),
+            Char('s') => self.view.rules.sort = self.view.rules.sort.next(),
+            Char('h') => self.view.rules.shared = !self.view.rules.shared,
+            Char('g') => self.view.rules.legendary = !self.view.rules.legendary,
             Char('+') => self.view.collapsed.clear(),
             Char('-') => self.view.collapsed = (0..CATEGORIES.len()).collect(),
-            Esc => self.view.query.clear(),
+            Esc => self.view.rules.query.clear(),
             Enter if !self.view.characters_tab => {
                 if let Some(Row::Group { category, .. }) = self
                     .rows

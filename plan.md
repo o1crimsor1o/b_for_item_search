@@ -45,9 +45,9 @@ Recorded 2026-11-30. Build and runtime results are tracked separately.
 | Arch / CachyOS | A local-source `makepkg` run confirmed both suffixed executables and the GUI desktop entry. | Rebuild the release candidate and smoke-test the installed package. |
 | Windows x64 | The default Make build produced separate GUI and TUI NSIS installers. Both payloads were inspected. | Native install, upgrade, launch, locking, dialogs, and uninstall checks. |
 | Debian amd64 / Fedora x86-64 | Recipes added. Metadata and Debian Make dry runs checked. | First native package builds and install smoke tests. |
-| Shared checks | `make lint test` passed with 34 tests passing and one real-dump smoke test ignored. | Run the native parity checklist against the release candidate. |
+| Shared checks | `make lint test` passed with 36 tests passing and one real-dump smoke test ignored. | Run the native parity checklist against the release candidate. |
 
-The working tree uses Ratatui 0.30.2, Crossterm 0.29.0, and patched `lru` 0.18.5. The desktop uses Tauri 2.13.0.
+The working tree uses one shared Rust implementation for search, categories, quantity totals, sorting, and CSV/JSON/TXT export. The desktop and terminal keep their own presentation and input. Ratatui is at 0.30.2, Crossterm 0.29.0, and patched `lru` 0.18.5. The desktop uses Tauri 2.13.0.
 
 ## 1a. Git workflow: commits, pushes, PRs, and versioning
 
@@ -305,7 +305,7 @@ Imported snapshots live in files with stable UUIDs, confirmed removal, and backu
 
 ## 7. Architecture and maintainability
 
-- Keep file parsing, validation, snapshot storage, wiki lookup, and UI presentation separated.
+- Keep file parsing, validation, snapshot storage, wiki lookup, and UI presentation separated. Both clients use the same inventory query and export modules.
 - Version snapshot metadata and backup formats. Provide migrations when formats change.
 - Use a clear, documented data model for characters, inventory entries, item metadata, wiki links, and cached images.
 - Avoid unnecessary dependencies; prefer solutions that work offline and do not require paid services. Adding a crate/dependency requires a one-line justification in the PR description.

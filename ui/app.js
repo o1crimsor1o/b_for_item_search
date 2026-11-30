@@ -4,37 +4,13 @@
 
 const { invoke } = window.__TAURI__.core;
 
-const TYPE_LABELS = {
-  WEAPON: "Weapon",
-  ARMOR: "Armor",
-  APPAREL: "Apparel",
-  FOOD_WATER: "Food & water",
-  AID: "Aid",
-  NOTES: "Notes & plans",
-  MISC: "Misc",
-  MODS: "Mods",
-  AMMO: "Ammo",
-  HOLO: "Holotapes",
-  JUNK: "Junk",
-  OTHER: "Other",
-};
-
-const CATEGORY_ORDER = [
-  "WEAPON", "ARMOR", "APPAREL", "FOOD_WATER", "AID", "BOBBLEHEADS", "MAGAZINES",
-  "MISC", "HOLO", "NOTES", "JUNK", "MODS", "AMMO", "OTHER",
-];
-const CATEGORY_LABELS = { ...TYPE_LABELS, BOBBLEHEADS: "Bobbleheads", MAGAZINES: "Magazines" };
-const MAGAZINE_SERIES = /^(astoundingly awesome tales|backwoodsman|grognak the barbarian|guns and bullets|live & love|scouts[’'] life|tales from the west virginia hills|tesla science|tumblers today|u\.s\. covert operations manual|unstoppables)\b/i;
-
-function categoryOf(item) {
-  if (!["AID", "NOTES", "MISC", "OTHER"].includes(item.itemType)) return item.itemType;
-  if (/^(?:vault[- ]tec\s+)?bobblehead\s*:/i.test(item.name)) return "BOBBLEHEADS";
-  if (MAGAZINE_SERIES.test(item.name)) return "MAGAZINES";
-  return item.itemType;
-}
+let categoryDefinitions = [];
+let categoryLabels = new Map();
 
 const selectedExportItems = new Set();
 let currentExportItems = [];
+let viewRequest = 0;
+let projecting = false;
 
 const state = {
   folder: null,
@@ -86,9 +62,6 @@ for (const button of el.locationButtons) {
   button.setAttribute("aria-checked", String(button.dataset.location === state.location));
 }
 const hiddenCategories = new Set(Array.isArray(savedView.hiddenCategories) ? savedView.hiddenCategories : []);
-if (savedView.type && CATEGORY_ORDER.includes(savedView.type)) {
-  for (const category of CATEGORY_ORDER) if (category !== savedView.type) hiddenCategories.add(category);
-}
 const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
 let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
 const views = ["inventory", "characters"];
@@ -125,17 +98,6 @@ function make(tag, className, text) {
   return node;
 }
 
-function countIn(holding) {
-  if (!holding) return 0;
-  if (state.location === "inventory") return holding.inventory;
-  if (state.location === "stash") return holding.stash;
-  return holding.inventory + holding.stash;
-}
-
-function rowTotal(item) {
-  return visibleCharacters().reduce((sum, c) => sum + countIn(item.holdings[c.name]), 0);
-}
-
 function relativeTime(unixMs) {
   if (unixMs == null) return "update time unknown";
   const minutes = Math.round((Date.now() - unixMs) / 60000);
@@ -165,15 +127,21 @@ async function chooseFolder() {
 async function load() {
   if (!state.folder || state.loading) return;
   state.loading = true;
+  viewRequest++;
+  projecting = false;
   el.refresh.disabled = true;
+  el.sections.inert = true;
+  syncExportControls();
   try {
     state.data = await invoke("load_inventory");
     selectedExportItems.clear();
     el.exportScope.value = "filtered";
     populateCharacterFilter();
-    render();
+    await render();
   } catch (err) {
     state.data = null;
+    currentExportItems = [];
+    selectedExportItems.clear();
     renderWarnings([]);
     el.characters.replaceChildren();
     document.getElementById("characters-empty").hidden = false;
@@ -183,6 +151,8 @@ async function load() {
     showMessage(String(err), true);
   } finally {
     state.loading = false;
+    el.sections.inert = false;
+    syncExportControls();
     el.refresh.disabled = !state.folder || choosingSource;
   }
 }
@@ -235,12 +205,6 @@ function populateCharacterFilter() {
   el.characterFilter.value = match?.name ?? "";
 }
 
-function visibleCharacters() {
-  return el.characterFilter.value
-    ? state.data.characters.filter(({ name }) => name === el.characterFilter.value)
-    : state.data.characters;
-}
-
 function renderWarnings(warnings) {
   el.warnings.replaceChildren();
   el.warnings.hidden = warnings.length === 0;
@@ -279,50 +243,19 @@ function renderCharacters() {
   el.characters.replaceChildren(...items);
 }
 
-function parseSearch(query) {
-  let text = query.trim().toLowerCase();
-  const stars = text.match(/\bstars?:\s*([1-5])\b|\b([1-5])(?:\s*[-–]\s*|\s+)stars?\b|\b([1-5])\s*★/);
-  if (stars) {
-    text = text.replace(stars[0], " ").trim().replace(/\s+/g, " ")
-      .replace(/^show me(?:\s+|$)/, "").replace(/^all(?:\s+the)?(?:\s+|$)/, "")
-      .replace(/\s+i have[?.!]*$/, "").trim();
-  }
-  return { text, stars: stars ? Number(stars[1] ?? stars[2] ?? stars[3]) : null };
-}
-
-function visibleItems() {
-  const query = parseSearch(el.search.value);
-  const sharedOnly = el.sharedOnly.checked;
-  const legendaryOnly = el.legendaryOnly.checked;
-  const characters = state.data.characters;
-
-  const rows = state.data.items.filter((item) => {
-    if (hiddenCategories.has(categoryOf(item))) return false;
-    if (legendaryOnly && !item.legendary) return false;
-    if (query.stars !== null && item.stars !== query.stars) return false;
-    if (query.text) {
-      const haystack = [item.name, ...item.effects].join("\n").toLowerCase();
-      if (!haystack.includes(query.text)) return false;
-    }
-    const holders = characters.filter((c) => countIn(item.holdings[c.name]) > 0).length;
-    if (holders === 0 || (el.characterFilter.value && countIn(item.holdings[el.characterFilter.value]) === 0)) return false;
-    if (sharedOnly && holders < 2) return false;
-    return true;
-  });
-
+function inventoryQuery() {
   const { key, dir } = state.sort;
-  const valueOf = (item) => {
-    if (key === "name") return item.name.toLowerCase();
-    if (key === "total") return rowTotal(item);
-    return countIn(item.holdings[key.slice("character:".length)]);
+  return {
+    query: el.search.value,
+    character: el.characterFilter.value || null,
+    hidden: categoryDefinitions.flatMap(([key], index) => hiddenCategories.has(key) ? [index] : []),
+    location: state.location,
+    shared: el.sharedOnly.checked,
+    legendary: el.legendaryOnly.checked,
+    sort: key === "name" ? (dir === -1 ? "ReverseName" : "Name")
+      : key === "total" ? (dir === -1 ? "Quantity" : "ReverseQuantity") : "Character",
+    sort_character: key.startsWith("character:") ? key.slice("character:".length) : null,
   };
-  rows.sort((a, b) => {
-    const va = valueOf(a);
-    const vb = valueOf(b);
-    const cmp = typeof va === "number" ? va - vb : va.localeCompare(vb);
-    return cmp * dir || a.name.localeCompare(b.name);
-  });
-  return rows;
 }
 
 function headerCell(label, numeric) {
@@ -331,17 +264,16 @@ function headerCell(label, numeric) {
   return th;
 }
 
-function countCell(holding) {
+function countCell(count, holding, location) {
   const td = make("td", "num");
-  const count = countIn(holding);
   td.append(make("span", count ? "count" : "count zero", count ? count.toLocaleString() : "–"));
-  if (state.location === "both" && holding && holding.inventory && holding.stash) {
+  if (location === "both" && holding && holding.inventory && holding.stash) {
     td.append(make("span", "split", `${holding.inventory} inv · ${holding.stash} stash`));
   }
   return td;
 }
 
-function itemRow(item) {
+function itemRow(item, row, characters, category, location) {
   const tr = make("tr");
 
   const selectionCell = make("td", "export-selection-cell");
@@ -350,13 +282,13 @@ function itemRow(item) {
   const rowLabel = [item.name, item.stars ? `${item.stars} stars` : null, item.effects.join(", ")]
     .filter(Boolean).join(", ");
   selection.setAttribute("aria-label", `Select ${rowLabel} for export`);
-  selection.checked = selectedExportItems.has(item);
+  selection.checked = selectedExportItems.has(row.index);
   selection.addEventListener("change", () => {
     if (selection.checked) {
-      selectedExportItems.add(item);
+      selectedExportItems.add(row.index);
       el.exportScope.value = "selected";
     } else {
-      selectedExportItems.delete(item);
+      selectedExportItems.delete(row.index);
     }
     syncExportControls();
   });
@@ -401,14 +333,14 @@ function itemRow(item) {
   const details = make("button", "item-details-button", "Details");
   details.type = "button";
   details.setAttribute("aria-label", `View details for ${item.name}`);
-  details.addEventListener("click", () => showItemDetails(item));
+  details.addEventListener("click", () => showItemDetails(item, category));
   title.append(details);
 
   const total = make("td", "num total");
-  total.append(make("span", "count", rowTotal(item).toLocaleString()));
+  total.append(make("span", "count", row.total.toLocaleString()));
 
-  tr.append(selectionCell, nameCell, make("td", "type", TYPE_LABELS[item.itemType] ?? item.itemType), total);
-  for (const c of visibleCharacters()) tr.append(countCell(item.holdings[c.name]));
+  tr.append(selectionCell, nameCell, make("td", "type", categoryLabels.get(item.itemType) ?? item.itemType), total);
+  characters.forEach((name, index) => tr.append(countCell(row.counts[index], item.holdings[name], location)));
   return tr;
 }
 
@@ -447,12 +379,12 @@ function showItemImage(image) {
   }
 }
 
-async function showItemDetails(item) {
+async function showItemDetails(item, category) {
   if (itemDetailDialog.open || changingImage) return;
   detailItem = item;
   itemDetailTitle.textContent = item.name;
   itemDetailMeta.textContent = [
-    CATEGORY_LABELS[categoryOf(item)] ?? item.itemType,
+    category,
     item.stars ? `${item.stars}★` : null,
     item.itemLevel != null ? `Lv ${item.itemLevel}` : null,
   ].filter(Boolean).join(" · ");
@@ -523,57 +455,74 @@ function syncCollapsed(section) {
   else collapsedCategories.add(category);
 }
 
-function groupItems(rows) {
-  const groups = new Map();
-  for (const item of rows) {
-    const category = categoryOf(item);
-    if (!groups.has(category)) groups.set(category, []);
-    groups.get(category).push(item);
-  }
-  return CATEGORY_ORDER.filter(category => groups.has(category)).map(category => [category, groups.get(category)]);
-}
-
-function renderTable() {
+async function renderTable() {
+  const snapshot = state.data;
+  if (!snapshot) return false;
   for (const section of el.sections.children) syncCollapsed(section);
   rememberView();
-  const characters = visibleCharacters();
-  const rows = visibleItems();
-  currentExportItems = rows;
-  el.sections.replaceChildren();
-  for (const [category, items] of groupItems(rows)) {
-    const section = make("details", "inventory-category");
-    section.dataset.category = category;
-    section.open = !collapsedCategories.has(category);
-    const total = items.reduce((sum, item) => sum + rowTotal(item), 0);
-    const summary = make("summary", null, CATEGORY_LABELS[category]);
-    summary.append(make("span", "category-total", `${total.toLocaleString()} total`));
-    section.addEventListener("toggle", () => {
-      if (!section.isConnected) return;
-      syncCollapsed(section);
-      rememberView();
-    });
-    const wrap = make("div", "category-table");
-    const table = make("table");
-    table.setAttribute("aria-label", CATEGORY_LABELS[category]);
-    const headings = table.createTHead().insertRow();
-    headings.append(headerCell("Select"), headerCell("Item"), headerCell("Type"), headerCell("Total", true),
-      ...characters.map(({ name }) => headerCell(name, true)));
-    const body = table.createTBody();
-    for (const item of items) body.append(itemRow(item));
-    wrap.append(table);
-    section.append(summary, wrap);
-    el.sections.append(section);
-  }
-  el.resultActions.hidden = rows.length === 0 && selectedExportItems.size === 0;
+  const request = ++viewRequest;
+  const query = inventoryQuery();
+  const isCurrent = () => request === viewRequest && state.data === snapshot;
+  projecting = true;
   syncExportControls();
-  el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
-  showMessage(rows.length ? "" : "Nothing matches these filters.");
+  try {
+    const { characters, groups } = await invoke("view_inventory", { revision: snapshot.revision, query });
+    if (!isCurrent()) return false;
+    // A category can be opened or closed while this projection is running.
+    for (const section of el.sections.children) syncCollapsed(section);
+    currentExportItems = groups.flatMap(group => group.rows.map(row => row.index));
+    el.sections.replaceChildren();
+    for (const group of groups) {
+      const [category, label] = categoryDefinitions[group.category];
+      const section = make("details", "inventory-category");
+      section.dataset.category = category;
+      section.open = !collapsedCategories.has(category);
+      const summary = make("summary", null, label);
+      summary.append(make("span", "category-total", `${group.quantity.toLocaleString()} total`));
+      section.addEventListener("toggle", () => {
+        if (!section.isConnected) return;
+        syncCollapsed(section);
+        rememberView();
+      });
+      const wrap = make("div", "category-table");
+      const table = make("table");
+      table.setAttribute("aria-label", label);
+      const headings = table.createTHead().insertRow();
+      headings.append(headerCell("Select"), headerCell("Item"), headerCell("Type"), headerCell("Total", true),
+        ...characters.map(name => headerCell(name, true)));
+      const body = table.createTBody();
+      for (const row of group.rows) body.append(itemRow(snapshot.items[row.index], row, characters, label, query.location));
+      wrap.append(table);
+      section.append(summary, wrap);
+      el.sections.append(section);
+    }
+    const count = currentExportItems.length;
+    el.resultActions.hidden = count === 0 && selectedExportItems.size === 0;
+    el.itemCount.textContent = `${count.toLocaleString()} of ${snapshot.items.length.toLocaleString()} items`;
+    showMessage(count ? "" : "Nothing matches these filters.");
+    return true;
+  } catch (error) {
+    if (isCurrent()) {
+      currentExportItems = [];
+      el.sections.replaceChildren();
+      el.itemCount.textContent = "";
+      el.resultActions.hidden = true;
+      showMessage(String(error), true);
+    }
+    return false;
+  } finally {
+    if (isCurrent()) {
+      projecting = false;
+      syncExportControls();
+    }
+  }
 }
 
-function render() {
+async function render() {
   renderWarnings(state.data.warnings);
   renderCharacters();
   if (state.data.characters.length === 0) {
+    currentExportItems = [];
     el.sections.replaceChildren();
     el.itemCount.textContent = "";
     el.resultActions.hidden = true;
@@ -582,7 +531,7 @@ function render() {
     );
     return;
   }
-  renderTable();
+  await renderTable();
 }
 
 // ---------------------------------------------------------------- wiring
@@ -622,31 +571,38 @@ function showCategories(only) {
   if (state.data?.characters.length) renderTable();
 }
 
-const allCategories = make("button", "btn", "Show all");
-allCategories.type = "button";
-allCategories.addEventListener("click", () => showCategories());
-el.categories.append(allCategories);
+function populateCategories(definitions) {
+  categoryDefinitions = definitions;
+  categoryLabels = new Map(definitions);
+  if (categoryLabels.has(savedView.type)) {
+    for (const [category] of definitions) if (category !== savedView.type) hiddenCategories.add(category);
+  }
+  const allCategories = make("button", "btn", "Show all");
+  allCategories.type = "button";
+  allCategories.addEventListener("click", () => showCategories());
+  el.categories.append(allCategories);
 
-for (const category of CATEGORY_ORDER) {
-  const choice = make("div", "category-choice");
-  const label = make("label", "check");
-  const input = make("input");
-  input.type = "checkbox";
-  input.checked = !hiddenCategories.has(category);
-  categoryInputs.set(category, input);
-  input.addEventListener("change", () => {
-    if (input.checked) hiddenCategories.delete(category);
-    else hiddenCategories.add(category);
-    rememberView();
-    if (state.data?.characters.length) renderTable();
-  });
-  const only = make("button", "btn", "Only");
-  only.type = "button";
-  only.setAttribute("aria-label", `Show only ${CATEGORY_LABELS[category]}`);
-  only.addEventListener("click", () => showCategories(category));
-  label.append(input, make("span", null, CATEGORY_LABELS[category]));
-  choice.append(label, only);
-  el.categories.append(choice);
+  for (const [category, title] of definitions) {
+    const choice = make("div", "category-choice");
+    const label = make("label", "check");
+    const input = make("input");
+    input.type = "checkbox";
+    input.checked = !hiddenCategories.has(category);
+    categoryInputs.set(category, input);
+    input.addEventListener("change", () => {
+      if (input.checked) hiddenCategories.delete(category);
+      else hiddenCategories.add(category);
+      rememberView();
+      if (state.data?.characters.length) renderTable();
+    });
+    const only = make("button", "btn", "Only");
+    only.type = "button";
+    only.setAttribute("aria-label", `Show only ${title}`);
+    only.addEventListener("click", () => showCategories(category));
+    label.append(input, make("span", null, title));
+    choice.append(label, only);
+    el.categories.append(choice);
+  }
 }
 
 for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
@@ -659,28 +615,25 @@ for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
   });
 }
 
-function exportableItems(items) {
-  return el.exportScope.value === "selected"
-    ? items.filter(item => selectedExportItems.has(item))
-    : items;
-}
-
 function syncExportControls() {
-  const count = exportableItems(currentExportItems).length;
-  const hiddenSelection = selectedExportItems.size
-    - currentExportItems.reduce((sum, item) => sum + Number(selectedExportItems.has(item)), 0);
+  const checked = currentExportItems.reduce((sum, index) => sum + Number(selectedExportItems.has(index)), 0);
+  const count = el.exportScope.value === "selected" ? checked : currentExportItems.length;
+  const hiddenSelection = selectedExportItems.size - checked;
   const noun = count === 1 ? "row" : "rows";
   el.exportCount.textContent = `${count.toLocaleString()} ${noun}${hiddenSelection ? ` · ${hiddenSelection} selected outside filters` : ""}`;
-  el.selectFiltered.disabled = currentExportItems.length === 0;
+  el.selectFiltered.disabled = state.loading || projecting || currentExportItems.length === 0;
   el.clearExportSelection.disabled = selectedExportItems.size === 0;
-  for (const button of exportButtons) button.disabled = exporting || count === 0;
+  for (const button of exportButtons) button.disabled = state.loading || exporting || projecting || count === 0;
 }
 
 el.exportScope.addEventListener("change", syncExportControls);
-el.selectFiltered.addEventListener("click", () => {
-  for (const item of visibleItems()) selectedExportItems.add(item);
+el.selectFiltered.addEventListener("click", async () => {
+  clearTimeout(searchTimer);
+  if (!await renderTable()) return;
+  for (const index of currentExportItems) selectedExportItems.add(index);
+  for (const input of el.sections.querySelectorAll(".export-row-select")) input.checked = true;
   el.exportScope.value = "selected";
-  renderTable();
+  syncExportControls();
 });
 el.clearExportSelection.addEventListener("click", () => {
   selectedExportItems.clear();
@@ -689,93 +642,27 @@ el.clearExportSelection.addEventListener("click", () => {
   syncExportControls();
 });
 
-function exportRows() {
-  const characters = visibleCharacters();
-  return groupItems(exportableItems(visibleItems())).flatMap(([category, items]) => items.map(item => ({
-    name: item.name,
-    category: CATEGORY_LABELS[category],
-    type: TYPE_LABELS[item.itemType] ?? item.itemType,
-    legendary: item.legendary,
-    stars: item.stars,
-    itemLevel: item.itemLevel,
-    effects: item.effects,
-    total: rowTotal(item),
-    holdings: characters.map(({ name }) => {
-      const holding = item.holdings[name];
-      return {
-        character: name,
-        quantity: countIn(holding),
-        ...(state.location !== "stash" && { inventory: holding?.inventory ?? 0 }),
-        ...(state.location !== "inventory" && { stash: holding?.stash ?? 0 }),
-      };
-    }),
-  })));
-}
-
-function csvCell(value) {
-  if (value == null) return "";
-  if (typeof value !== "string") return String(value);
-  // Spreadsheet apps interpret formula-like text even in quoted CSV cells.
-  const text = /^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-  return '"' + text.replaceAll('"', '""') + '"';
-}
-
-function exportCsv(rows) {
-  const locations = state.location === "both" ? ["inventory", "stash"] : [state.location];
-  const headings = visibleCharacters().flatMap(({ name }) =>
-    locations.map(location => `${name} (${location})`),
-  );
-  const lines = [["Item", "Category", "Type", "Legendary", "Stars", "Item level", "Effects", "Total", ...headings]];
-  for (const row of rows) {
-    lines.push([row.name, row.category, row.type, row.legendary, row.stars, row.itemLevel, row.effects.join("\n"), row.total,
-      ...row.holdings.flatMap(holding => locations.map(location => holding[location]))]);
-  }
-  return lines.map(line => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
-}
-
-function exportTxt(rows) {
-  const textLine = value => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
-  const lines = [`B for Item Search · ${state.location} · ${rows.length} ${rows.length === 1 ? "row" : "rows"}`];
-  let category = null;
-  for (const row of rows) {
-    if (category !== row.category) {
-      category = row.category;
-      lines.push("", category);
-    }
-    const meta = [
-      row.stars ? `${row.stars}★` : "",
-      row.itemLevel != null ? `Lv ${row.itemLevel}` : "",
-    ].filter(Boolean).join(" · ");
-    lines.push(`  ${textLine(row.name)}${meta ? ` (${meta})` : ""} — ${row.total} total`);
-    for (const effect of row.effects) lines.push(`    • ${textLine(effect)}`);
-    for (const holding of row.holdings) {
-      const counts = [];
-      if ("inventory" in holding) counts.push(`${holding.inventory} inventory`);
-      if ("stash" in holding) counts.push(`${holding.stash} stash`);
-      lines.push(`    ${textLine(holding.character)}: ${counts.join(" · ")}`);
-    }
-  }
-  return lines.join("\r\n") + "\r\n";
-}
-
-const exportFormats = {
-  csv: exportCsv,
-  json: rows => JSON.stringify({ location: state.location, items: rows }, null, 2) + "\n",
-  txt: exportTxt,
-};
-const exportButtons = Object.keys(exportFormats).map(format => document.getElementById(`export-${format}`));
+const exportFormats = ["csv", "json", "txt"];
+const exportButtons = exportFormats.map(format => document.getElementById(`export-${format}`));
 let exporting = false;
-Object.entries(exportFormats).forEach(([format, encode], index) => {
+exportFormats.forEach((format, index) => {
   exportButtons[index].addEventListener("click", async () => {
-    if (!state.data || exporting) return;
-    const rows = exportRows();
-    if (!rows.length) return;
+    const snapshot = state.data;
+    if (!snapshot || state.loading || exporting || projecting) return;
     exporting = true;
     syncExportControls();
     el.exportStatus.textContent = "";
     try {
-      const path = await invoke("save_export", { format, content: encode(rows) });
-      if (path) el.exportStatus.textContent = `Exported ${rows.length.toLocaleString()} ${rows.length === 1 ? "row" : "rows"} to ${path}`;
+      const saved = await invoke("save_export", {
+        revision: snapshot.revision,
+        query: inventoryQuery(),
+        selection: el.exportScope.value === "selected" ? [...selectedExportItems] : null,
+        format,
+      });
+      if (saved) {
+        const noun = saved.rows === 1 ? "row" : "rows";
+        el.exportStatus.textContent = `Exported ${saved.rows.toLocaleString()} ${noun} to ${saved.path}`;
+      }
     } catch (error) {
       el.exportStatus.textContent = `Export failed: ${error}`;
     } finally {
@@ -1115,6 +1002,7 @@ document.addEventListener("contextmenu", (event) => {
 
 (async function start() {
   try {
+    populateCategories(await invoke("inventory_categories"));
     state.folder = await invoke("current_folder");
   } catch (err) {
     showMessage(String(err), true);

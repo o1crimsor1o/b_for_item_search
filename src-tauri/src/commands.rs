@@ -4,40 +4,72 @@
 //! The webview never supplies a filesystem path: the folder is chosen through
 //! the native dialog on the Rust side and held in [`AppState`].
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::inventory::{model::Comparison, types::ItemType};
+use crate::inventory::{
+    export::ExportFormat,
+    model::Comparison,
+    types::ItemType,
+    view::{Query, CATEGORIES},
+};
 use crate::{settings, workflow};
 
 pub struct AppState {
-    folder: Mutex<Option<PathBuf>>,
-    pending: std::sync::Arc<Mutex<Option<PendingImport>>>,
+    inventory: Mutex<InventoryState>,
+    pending: Arc<Mutex<Option<PendingImport>>>,
+}
+
+struct InventoryState {
+    folder: Option<PathBuf>,
+    loaded: Option<LoadedInventory>,
+}
+
+#[derive(Clone, serde::Serialize)]
+pub struct LoadedInventory {
+    revision: String,
+    #[serde(flatten)]
+    data: Arc<Comparison>,
 }
 
 impl AppState {
     pub fn new(folder: Option<PathBuf>) -> Self {
         Self {
-            folder: Mutex::new(folder),
+            inventory: Mutex::new(InventoryState {
+                folder,
+                loaded: None,
+            }),
             pending: Default::default(),
         }
     }
 
-    fn folder(&self) -> Option<PathBuf> {
-        self.folder
+    fn inventory(&self) -> std::sync::MutexGuard<'_, InventoryState> {
+        self.inventory
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
+    }
+
+    fn folder(&self) -> Option<PathBuf> {
+        self.inventory().folder.clone()
     }
 
     fn set_folder(&self, folder: PathBuf) {
-        *self
-            .folder
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(folder);
+        let mut state = self.inventory();
+        state.folder = Some(folder);
+        state.loaded = None;
+    }
+
+    fn comparison(&self, revision: &str) -> Result<Arc<Comparison>, String> {
+        self.inventory()
+            .loaded
+            .as_ref()
+            .filter(|loaded| loaded.revision == revision)
+            .map(|loaded| Arc::clone(&loaded.data))
+            .ok_or_else(|| "The inventory changed. Reload the folder and try again.".into())
     }
 }
 
@@ -70,11 +102,85 @@ pub async fn pick_folder(
 }
 
 #[tauri::command]
-pub async fn load_inventory(state: State<'_, AppState>) -> Result<Comparison, String> {
+pub async fn load_inventory(state: State<'_, AppState>) -> Result<LoadedInventory, String> {
     let folder = state.folder().ok_or("No folder selected")?;
-    tauri::async_runtime::spawn_blocking(move || workflow::load(&folder))
+    let path = folder.clone();
+    let data = tauri::async_runtime::spawn_blocking(move || workflow::load(&path))
         .await
-        .map_err(|err| format!("Loading failed: {err}"))?
+        .map_err(|err| format!("Loading failed: {err}"))??;
+    let loaded = LoadedInventory {
+        revision: uuid::Uuid::new_v4().to_string(),
+        data: Arc::new(data),
+    };
+    let mut state = state.inventory();
+    if state.folder.as_ref() != Some(&folder) {
+        return Err("The inventory folder changed. Load the new folder again.".into());
+    }
+    state.loaded = Some(loaded.clone());
+    Ok(loaded)
+}
+
+#[tauri::command]
+pub fn inventory_categories() -> &'static [(&'static str, &'static str)] {
+    CATEGORIES
+}
+
+#[derive(serde::Serialize)]
+pub struct InventoryView {
+    characters: Vec<String>,
+    groups: Vec<ViewGroup>,
+}
+
+#[derive(serde::Serialize)]
+struct ViewGroup {
+    category: usize,
+    quantity: u64,
+    rows: Vec<ViewRow>,
+}
+
+#[derive(serde::Serialize)]
+struct ViewRow {
+    index: usize,
+    total: u64,
+    counts: Vec<u64>,
+}
+
+#[tauri::command]
+pub async fn view_inventory(
+    state: State<'_, AppState>,
+    revision: String,
+    query: Query,
+) -> Result<InventoryView, String> {
+    let data = state.comparison(&revision)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let names = query.names(&data);
+        let groups = query
+            .groups(&data)
+            .into_iter()
+            .map(|group| ViewGroup {
+                category: group.category,
+                quantity: group.quantity,
+                rows: group
+                    .items
+                    .into_iter()
+                    .map(|index| {
+                        let item = &data.items[index];
+                        ViewRow {
+                            index,
+                            total: query.total(item),
+                            counts: names.iter().map(|name| query.holding(item, name)).collect(),
+                        }
+                    })
+                    .collect(),
+            })
+            .collect();
+        InventoryView {
+            characters: names.into_iter().map(str::to_owned).collect(),
+            groups,
+        }
+    })
+    .await
+    .map_err(|err| err.to_string())
 }
 
 #[derive(serde::Serialize)]
@@ -257,27 +363,58 @@ pub async fn change_item_image(
     .map_err(|err| err.to_string())?
 }
 
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExportFormat {
-    Csv,
-    Json,
-    Txt,
+#[derive(serde::Serialize)]
+pub struct SavedExport {
+    path: String,
+    rows: usize,
 }
 
 #[tauri::command]
 pub async fn save_export(
     app: AppHandle,
+    state: State<'_, AppState>,
+    revision: String,
+    query: Query,
+    selection: Option<BTreeSet<usize>>,
     format: ExportFormat,
-    content: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<SavedExport>, String> {
     use std::io::Write;
 
-    let (label, extension) = match format {
-        ExportFormat::Csv => ("CSV spreadsheet", "csv"),
-        ExportFormat::Json => ("JSON", "json"),
-        ExportFormat::Txt => ("Plain text", "txt"),
+    let data = state.comparison(&revision)?;
+    let (content, rows) = tauri::async_runtime::spawn_blocking(move || {
+        let matches = query
+            .groups(&data)
+            .into_iter()
+            .flat_map(|group| {
+                group
+                    .items
+                    .into_iter()
+                    .map(move |index| (group.category, index))
+            })
+            .filter(|(_, index)| {
+                selection
+                    .as_ref()
+                    .is_none_or(|selected| selected.contains(index))
+            })
+            .collect::<Vec<_>>();
+        if matches.is_empty() {
+            return Err(
+                "No matching rows to export. Change the filters or export scope.".to_owned(),
+            );
+        }
+        query
+            .export(&data, &matches, format)
+            .map(|content| (content, matches.len()))
+    })
+    .await
+    .map_err(|err| err.to_string())??;
+
+    let label = match format {
+        ExportFormat::Csv => "CSV spreadsheet",
+        ExportFormat::Json => "JSON",
+        ExportFormat::Txt => "Plain text",
     };
+    let extension = format.extension();
     let Some(destination) = app
         .dialog()
         .file()
@@ -295,7 +432,10 @@ pub async fn save_export(
         file.write_all(content.as_bytes())
             .map_err(|err| err.to_string())?;
         file.persist(&destination).map_err(|err| err.to_string())?;
-        Ok(Some(destination.display().to_string()))
+        Ok(Some(SavedExport {
+            path: destination.display().to_string(),
+            rows,
+        }))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -424,4 +564,30 @@ pub async fn preview_source(
     tauri::async_runtime::spawn_blocking(move || workflow::preview(folder.as_deref()))
         .await
         .map_err(|err| err.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_revision_serializes_and_is_invalidated_when_the_folder_changes() {
+        let state = AppState::new(Some(PathBuf::from("first")));
+        let loaded = LoadedInventory {
+            revision: "first-load".into(),
+            data: Arc::new(Comparison {
+                characters: Vec::new(),
+                items: Vec::new(),
+                warnings: Vec::new(),
+            }),
+        };
+        let payload = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(payload["revision"], "first-load");
+        assert!(payload["items"].is_array());
+        state.inventory().loaded = Some(loaded);
+        assert!(state.comparison("first-load").is_ok());
+        assert!(state.comparison("stale").is_err());
+        state.set_folder(PathBuf::from("second"));
+        assert!(state.comparison("first-load").is_err());
+    }
 }

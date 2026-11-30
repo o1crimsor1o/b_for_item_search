@@ -37,6 +37,8 @@ pub fn run() {
             commands::current_folder,
             commands::pick_folder,
             commands::load_inventory,
+            commands::inventory_categories,
+            commands::view_inventory,
             commands::pick_source,
             commands::current_source,
             commands::refresh_inventory,

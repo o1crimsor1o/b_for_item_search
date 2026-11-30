@@ -5,6 +5,8 @@ const COMMANDS: &[&str] = &[
     "current_folder",
     "pick_folder",
     "load_inventory",
+    "inventory_categories",
+    "view_inventory",
     "pick_source",
     "current_source",
     "refresh_inventory",
@@ -55,7 +57,6 @@ fn build_info() {
         "crossterm",
         #[cfg(feature = "tui")]
         "ratatui",
-        #[cfg(feature = "tui")]
         "regex",
     ];
     let mut versions = Vec::new();

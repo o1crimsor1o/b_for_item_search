@@ -75,7 +75,10 @@ The Tauri identifier `io.github.o1crimsor1o.inventoryviewer` keeps the existing 
 - `src-tauri/src/settings.rs`: persists the shared folder, manual source, and logging preference in the app config directory.
 - `src-tauri/src/workflow.rs` and `snapshots.rs`: shared source selection, refresh, snapshot removal, backup, and restore.
 - `src-tauri/src/tui/`: Ratatui comparison, Crossterm input and rendering, and a separate persisted terminal view. The `tui` feature builds without the default desktop feature or a webview.
-- `ui/app.js`: all filtering, sorting and rendering happen client-side on the `Comparison` JSON.
+- `src-tauri/src/inventory/view.rs`: shared exact-star search, categories, inventory/stash quantities, filters, and sorting.
+- `src-tauri/src/inventory/export.rs`: shared CSV, JSON, and TXT encoding. The GUI selects destinations with a native save dialog and the TUI uses typed paths.
+- `ui/app.js`: renders row indices and per-character totals from the Rust projection. Its category keys and labels come from the shared catalog. The GUI keeps its interaction, collapse state, and selected rows locally.
+- The desktop loads one immutable comparison into Rust and sends its revision with projection and export requests. Changing folders invalidates the revision. The webview drops responses from older view requests. The TUI uses the same rules directly and preserves the existing view preference format.
 
 ### Dump format facts (verified against real dumps)
 
