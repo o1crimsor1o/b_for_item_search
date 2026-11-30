@@ -1,0 +1,5 @@
+b-for-item-search (0.10.1+local1) unstable; urgency=medium
+
+  * Package the desktop and terminal clients together.
+
+ -- o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com>  Mon, 30 Nov 2026 13:00:00 -0500

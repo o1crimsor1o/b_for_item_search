@@ -61,17 +61,36 @@ fn roots() -> Vec<PathBuf> {
     Vec::new()
 }
 
-fn installations() -> impl Iterator<Item = PathBuf> {
+fn installations() -> impl Iterator<Item = (&'static str, PathBuf)> {
     roots()
         .into_iter()
-        .flat_map(|root| libraries(&root))
-        .map(|library| library.join("steamapps/common/Fallout76"))
-        .filter(|install| install.join("Fallout76.exe").is_file())
+        .flat_map(|root| {
+            let flavor = if cfg!(windows) {
+                "Windows"
+            } else if root
+                .components()
+                .any(|part| part.as_os_str() == "com.valvesoftware.Steam")
+            {
+                "Flatpak"
+            } else if root.ends_with("snap/steam/common/.local/share/Steam") {
+                "Snap"
+            } else {
+                "Native"
+            };
+            libraries(&root)
+                .into_iter()
+                .map(move |library| (flavor, library.join("steamapps/common/Fallout76")))
+        })
+        .filter(|(_, install)| install.join("Fallout76.exe").is_file())
+}
+
+pub fn detected_installation() -> Option<(&'static str, PathBuf)> {
+    installations().next()
 }
 
 pub fn candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    for install in installations() {
+    for (_, install) in installations() {
         let data = install.join("Data/itemsmod.ini");
         let old = install.join("itemsmod.ini");
         let modified = |path: &Path| std::fs::symlink_metadata(path).ok()?.modified().ok();

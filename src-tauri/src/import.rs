@@ -1,5 +1,5 @@
 use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -16,7 +16,7 @@ const MAX_COUNT: u64 = i32::MAX as u64;
 const STABILITY_DELAY: Duration = Duration::from_millis(100);
 pub const IMPORT_METADATA: &str = "_inventoryViewerImport";
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
 
     let mut hex = String::with_capacity(64);
@@ -38,7 +38,7 @@ pub struct Prepared {
     empty: bool,
 }
 
-fn regular(meta: &Metadata) -> bool {
+pub(crate) fn regular(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -49,7 +49,7 @@ fn regular(meta: &Metadata) -> bool {
     meta.is_file()
 }
 
-fn open_regular(path: &Path) -> Result<File> {
+pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -80,7 +80,7 @@ pub(crate) fn directory(meta: &Metadata) -> bool {
     meta.is_dir() && !meta.file_type().is_symlink()
 }
 
-fn fingerprint(meta: &Metadata) -> Value {
+pub(crate) fn fingerprint(meta: &Metadata) -> Value {
     json!({
         "size": meta.len(),
         "mtime": meta.modified().ok()
@@ -121,7 +121,7 @@ pub fn sanitize(name: &str) -> Result<String> {
     Ok(stem)
 }
 
-fn validate(value: &Value) -> Result<(String, u64, bool)> {
+pub(crate) fn validate(value: &Value) -> Result<(String, u64, bool)> {
     if value["modName"] != "Invent-O-Matic-Extractor" || !value["version"].is_number() {
         return Err("Expected an Invent-O-Matic-Extractor dump with a numeric version".into());
     }
@@ -253,6 +253,10 @@ pub(crate) fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
 }
 
 pub fn prepare(path: &Path) -> Result<Prepared> {
+    prepare_with_stability_check(path, || std::thread::sleep(STABILITY_DELAY))
+}
+
+fn prepare_with_stability_check(path: &Path, wait: impl FnOnce()) -> Result<Prepared> {
     let before = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if !regular(&before) {
         return Err("Source must be a regular file, without a symlink".into());
@@ -269,7 +273,7 @@ pub fn prepare(path: &Path) -> Result<Prepared> {
     file.take(MAX_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    std::thread::sleep(STABILITY_DELAY);
+    wait();
     let after = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if !regular(&after) || fingerprint(&after) != stamp || bytes.len() as u64 != before.len() {
         return Err("Dump changed while reading. Refresh again when extraction finishes".into());
@@ -302,12 +306,70 @@ pub fn source_is_unchanged(records: &[crate::inventory::LoadedDump], source: &Pa
     records.iter().any(|record| {
         record.dump.import_metadata.as_ref().is_some_and(|saved| {
             saved["version"] == 1
+                && saved["restored"] != true
                 && saved["source"]
                     .as_str()
                     .is_some_and(|path| Path::new(path) == source)
                 && saved["sourceFingerprint"] == stamp
         })
     })
+}
+
+pub fn preview_status(
+    dump: &Prepared,
+    folder: Option<&Path>,
+    records: &[crate::inventory::LoadedDump],
+) -> &'static str {
+    let name = dump.name.to_lowercase();
+    let matched = records
+        .iter()
+        .filter(|record| {
+            record
+                .dump
+                .character_inventories
+                .keys()
+                .any(|key| key.to_lowercase() == name)
+        })
+        .max_by_key(|record| {
+            (
+                record.dump.import_metadata.is_some(),
+                record.modified,
+                &record.file_name,
+            )
+        });
+    let Some(record) = matched else { return "new" };
+    let metadata = record.dump.import_metadata.as_ref().unwrap_or(&Value::Null);
+    if metadata["hash"] == dump.hash
+        || (metadata["hash"].is_null()
+            && folder.is_some_and(|folder| {
+                let Ok(file) = open_regular(&folder.join(&record.file_name)) else {
+                    return false;
+                };
+                let mut bytes = Vec::new();
+                file.take(MAX_BYTES + 1).read_to_end(&mut bytes).is_ok()
+                    && bytes.len() as u64 <= MAX_BYTES
+                    && parse(&bytes).is_ok_and(|value| value == dump.value)
+            }))
+    {
+        return "current";
+    }
+    let nanos = |stamp: &Value| {
+        stamp["mtime"]
+            .as_str()
+            .and_then(|value| value.parse::<u128>().ok())
+    };
+    let saved = nanos(&metadata["sourceFingerprint"]).or_else(|| {
+        record
+            .modified?
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .map(|span| span.as_nanos())
+    });
+    match (nanos(&dump.stamp), saved) {
+        (Some(source), Some(saved)) if source < saved => "old",
+        (Some(source), Some(saved)) if source > saved => "new",
+        _ => "different",
+    }
 }
 
 pub enum Import {
@@ -453,18 +515,13 @@ pub fn apply(folder: &Path, dump: &Prepared, expected: Option<&str>) -> Result<I
     let mut output = dump.value.clone();
     output[IMPORT_METADATA] = json!({
         "version": 1,
-        "id": if metadata["id"].is_string() { metadata["id"].clone() } else { json!(uuid::Uuid::new_v4().to_string()) },
+        "id": crate::snapshots::record_id(metadata).unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
         "hash": dump.hash,
         "source": dump.source,
         "sourceFingerprint": dump.stamp,
         "importedUnixMs": std::time::SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
     });
-    let mut temp = tempfile::NamedTempFile::new_in(&folder).map_err(|e| e.to_string())?;
-    let serialized = serde_json::to_string(&output).map_err(|e| e.to_string())?;
-    temp.write_all(serialized.replace('\n', "\r\n").as_bytes())
-        .and_then(|()| temp.write_all(b"\r\n"))
-        .and_then(|()| temp.as_file().sync_all())
-        .map_err(|e| e.to_string())?;
+    let temp = crate::snapshots::stage_json(&folder, &output)?;
     let final_folder = fs::symlink_metadata(&folder).map_err(|err| err.to_string())?;
     if !directory(&final_folder) || folder.canonicalize().map_err(|err| err.to_string())? != folder
     {
@@ -546,6 +603,176 @@ mod tests {
     }
 
     #[test]
+    fn refresh_saves_complete_dumps_and_keeps_other_characters() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("saved");
+        fs::create_dir(&folder).unwrap();
+        let source = root.path().join("itemsmod.ini");
+        let aster = include_str!("../../tests/fixtures/test1.json");
+        let birch = include_str!("../../tests/fixtures/test2.json");
+
+        fs::write(&source, &aster.as_bytes()[..aster.len() / 2]).unwrap();
+        assert!(prepare(&source).is_err());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+
+        fs::write(&source, aster).unwrap();
+        let dump = prepare(&source).unwrap();
+        assert!(matches!(
+            apply(&folder, &dump, None).unwrap(),
+            Import::Saved(_)
+        ));
+        let aster_path = folder.join("Aster.ini");
+        let aster_saved = fs::read(&aster_path).unwrap();
+
+        fs::write(&source, birch).unwrap();
+        let dump = prepare(&source).unwrap();
+        assert!(matches!(
+            apply(&folder, &dump, None).unwrap(),
+            Import::Saved(_)
+        ));
+        let other_path = folder.join("Birch.ini");
+        let other_saved = fs::read(&other_path).unwrap();
+        assert_eq!(fs::read(&aster_path).unwrap(), aster_saved);
+
+        let updated = aster.replace("\"level\": 22", "\"level\": 499");
+        assert_ne!(updated, aster);
+        fs::write(&source, &updated).unwrap();
+        let dump = prepare(&source).unwrap();
+        assert_eq!(dump.level, 499);
+        assert!(matches!(
+            apply(&folder, &dump, None).unwrap(),
+            Import::Saved(_)
+        ));
+        let updated_snapshot = fs::read(&aster_path).unwrap();
+        assert_ne!(updated_snapshot, aster_saved);
+        assert_eq!(fs::read(&other_path).unwrap(), other_saved);
+
+        let different_source = root.path().join("manual.ini");
+        fs::write(&different_source, aster).unwrap();
+        let dump = prepare(&different_source).unwrap();
+        assert!(matches!(
+            apply(&folder, &dump, None).unwrap(),
+            Import::Confirm { .. }
+        ));
+        assert_eq!(fs::read(&aster_path).unwrap(), updated_snapshot);
+        assert_eq!(fs::read(&other_path).unwrap(), other_saved);
+    }
+
+    #[test]
+    fn changing_source_is_rejected_after_reading() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("itemsmod.ini");
+        let fixture = include_bytes!("../../tests/fixtures/test1.json");
+        fs::write(&source, fixture).unwrap();
+        let error = prepare_with_stability_check(&source, || fs::write(&source, b"{").unwrap())
+            .err()
+            .unwrap();
+        assert!(error.contains("Dump changed while reading"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_sources_and_destinations_are_rejected() {
+        use std::os::unix::fs::symlink;
+
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("saved");
+        fs::create_dir(&folder).unwrap();
+        let source = root.path().join("real.ini");
+        let bytes = include_bytes!("../../tests/fixtures/test1.json");
+        fs::write(&source, bytes).unwrap();
+
+        let link = root.path().join("source-link.ini");
+        symlink(&source, &link).unwrap();
+        assert!(prepare(&link).is_err());
+
+        let dump = prepare(&source).unwrap();
+        let folder_link = root.path().join("folder-link");
+        symlink(&folder, &folder_link).unwrap();
+        assert!(apply(&folder_link, &dump, None).is_err());
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+
+        symlink(&source, folder.join("Aster.ini")).unwrap();
+        assert!(apply(&folder, &dump, None).is_err());
+        assert_eq!(fs::read(&source).unwrap(), bytes);
+    }
+
+    #[test]
+    fn preview_distinguishes_new_current_and_older_dumps_without_writing() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("saved");
+        fs::create_dir(&folder).unwrap();
+        let source = root.path().join("itemsmod.ini");
+        let fixture = include_str!("../../tests/fixtures/test1.json");
+        let write_dump = |contents: &str, seconds| {
+            fs::write(&source, contents).unwrap();
+            File::options()
+                .write(true)
+                .open(&source)
+                .unwrap()
+                .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
+                .unwrap();
+            prepare_with_stability_check(&source, || {}).unwrap()
+        };
+        let first = write_dump(fixture, 1_800_000_000);
+        assert_eq!(preview_status(&first, Some(&folder), &[]), "new");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+        assert!(matches!(
+            apply(&folder, &first, None).unwrap(),
+            Import::Saved(_)
+        ));
+        let (records, _) = crate::inventory::read_dumps(&folder, &Default::default()).unwrap();
+        assert!(source_is_unchanged(&records, &source));
+        assert_eq!(preview_status(&first, Some(&folder), &records), "current");
+
+        let changed = fixture.replace("\"level\": 22", "\"level\": 24");
+        assert_ne!(fixture, changed);
+        for (seconds, status) in [
+            (1_799_999_999, "old"),
+            (1_800_000_000, "different"),
+            (1_800_000_001, "new"),
+        ] {
+            let next = write_dump(&changed, seconds);
+            assert_eq!(preview_status(&next, Some(&folder), &records), status);
+        }
+        let saved = crate::inventory::load_folder(&folder, &Default::default()).unwrap();
+        assert_eq!(saved.characters[0].level, Some(22));
+    }
+
+    #[test]
+    fn empty_dump_needs_approval_before_replacing_items() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("saved");
+        fs::create_dir(&folder).unwrap();
+        let source = root.path().join("itemsmod.ini");
+        fs::write(&source, include_bytes!("../../tests/fixtures/test1.json")).unwrap();
+        let dump = prepare(&source).unwrap();
+        assert!(matches!(
+            apply(&folder, &dump, None).unwrap(),
+            Import::Saved(_)
+        ));
+        let target = folder.join("Aster.ini");
+        let original = fs::read(&target).unwrap();
+
+        let mut empty = dump.value.clone();
+        let aster = &mut empty["characterInventories"]["Aster"];
+        aster["playerInventory"] = json!([]);
+        aster["stashInventory"] = json!([]);
+        fs::write(&source, serde_json::to_vec(&empty).unwrap()).unwrap();
+        let replacement = prepare(&source).unwrap();
+        assert!(replacement.empty);
+        let Import::Confirm { revision, .. } = apply(&folder, &replacement, None).unwrap() else {
+            panic!("an empty replacement needs confirmation");
+        };
+        assert_eq!(fs::read(&target).unwrap(), original);
+        assert!(matches!(
+            apply(&folder, &replacement, Some(&revision)).unwrap(),
+            Import::Saved(_)
+        ));
+        assert!(prepare(&target).unwrap().empty);
+    }
+
+    #[test]
     fn import_preserves_non_dump_files() {
         let folder = tempfile::tempdir().unwrap();
         let target = folder.path().join("Aster.ini");
@@ -567,9 +794,86 @@ mod tests {
     }
 
     #[test]
+    fn json_limits_accept_the_boundary_and_reject_one_over() {
+        for (limit, make_json, error) in [
+            (
+                MAX_DEPTH,
+                nested_json as fn(usize) -> String,
+                "levels of nesting",
+            ),
+            (
+                MAX_STRING_BYTES,
+                |length| json!("a".repeat(length)).to_string(),
+                "string exceeds",
+            ),
+            (
+                MAX_ARRAY_LEN,
+                |length| json!(vec![Value::Null; length]).to_string(),
+                "array exceeds",
+            ),
+        ] {
+            assert!(parse(make_json(limit).as_bytes()).is_ok());
+            let failure = parse(make_json(limit + 1).as_bytes()).unwrap_err();
+            assert!(failure.to_string().contains(error), "{failure}");
+        }
+    }
+
+    fn nested_json(depth: usize) -> String {
+        format!("{}null{}", "[".repeat(depth - 1), "]".repeat(depth - 1))
+    }
+
+    #[test]
+    fn fixture_item_count_must_be_an_integer_in_range() {
+        let mut value = parse(include_bytes!("../../tests/fixtures/test1.json")).unwrap();
+        let items = &mut value["characterInventories"]["Aster"]["playerInventory"];
+        items[0]["count"] = json!(MAX_COUNT);
+        assert!(validate(&value).is_ok());
+        for invalid in [json!(MAX_COUNT + 1), json!(-1), json!("2"), json!(1.5)] {
+            value["characterInventories"]["Aster"]["playerInventory"][0]["count"] = invalid;
+            assert_eq!(
+                validate(&value).unwrap_err(),
+                "Invalid count in playerInventory"
+            );
+        }
+    }
+
+    #[test]
+    fn total_item_limit_counts_both_inventories() {
+        let mut value = parse(include_bytes!("../../tests/fixtures/test1.json")).unwrap();
+        let record = &mut value["characterInventories"]["Aster"];
+        let item = json!({ "text": "Synthetic item", "filterFlag": 1 });
+        record["playerInventory"] = Value::Array(vec![item.clone(); MAX_ITEMS / 2]);
+        record["stashInventory"] = Value::Array(vec![item.clone(); MAX_ITEMS - MAX_ITEMS / 2]);
+        assert!(validate(&value).is_ok());
+        value["characterInventories"]["Aster"]["stashInventory"]
+            .as_array_mut()
+            .unwrap()
+            .push(item);
+        assert_eq!(validate(&value).unwrap_err(), "Dump exceeds 200,000 items");
+    }
+
+    #[test]
+    fn source_size_limit_accepts_a_valid_dump_at_the_boundary() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("itemsmod.ini");
+        let mut fixture = include_bytes!("../../tests/fixtures/test1.json").to_vec();
+        fixture.resize(MAX_BYTES as usize, b' ');
+        fs::write(&source, &fixture).unwrap();
+        assert!(prepare(&source).is_ok());
+
+        let file = OpenOptions::new().write(true).open(&source).unwrap();
+        file.set_len(MAX_BYTES + 1).unwrap();
+        assert_eq!(prepare(&source).err().unwrap(), "Dump exceeds 20 MiB");
+    }
+
+    #[test]
     fn filenames_are_portable() {
         assert_eq!(sanitize("CON.txt").unwrap(), "_CON.txt");
         assert_eq!(sanitize("../evil").unwrap(), "..evil");
+        assert_eq!(sanitize("As\u{0007}ter").unwrap(), "Aster");
         assert!(sanitize("..").is_err());
+        let name = "é".repeat(MAX_NAME_BYTES / 2);
+        assert_eq!(sanitize(&name).unwrap(), name);
+        assert!(sanitize(&format!("{name}a")).is_err());
     }
 }

@@ -8,15 +8,9 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="band">
-    <img class="emblem" src="brand/emblem.png" alt="" width="46" height="46">
-    <div class="brand">
-      <h1>B for <span>Item Search</span></h1>
-      <p>What every character has right now, from your Invent-O-Matic dumps</p>
-    </div>
-    <div id="header-brahmin" class="brahmin-track" aria-hidden="true">
+  <template id="brahmin-walk">
       <div class="brahmin-travel">
-        <svg class="header-brahmin" viewBox="0 0 96 54" width="100" height="56" focusable="false">
+        <svg class="brahmin-art" viewBox="0 0 96 54" width="100" height="56" focusable="false">
           <g class="brahmin-body" fill="#9a5c72" stroke="#f4a3be" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path class="brahmin-tail" fill="none" d="M22 24Q9 21 9 35l-4 5"/>
             <path class="brahmin-leg brahmin-leg-a" fill="#5b1e3c" d="M35 33l1 13h6l1-12"/>
@@ -37,21 +31,48 @@
           </g>
         </svg>
       </div>
+  </template>
+  <template id="brahmin-rest">
+    <svg class="brahmin-art" viewBox="0 0 96 54" width="100" height="56" focusable="false">
+      <g class="brahmin-body" fill="#9a5c72" stroke="#f4a3be" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path class="brahmin-tail" fill="none" d="M23 29Q9 26 7 37l-3 2"/>
+        <path d="M21 29c0-9 9-14 25-14 11 0 18 4 22 10l-3 11c-11 5-29 6-41 2-3-2-3-5-3-9Z"/>
+        <path d="M22 36q6 7 13 7h11l-5-5m12 1 6 4h10l-7-7"/>
+        <g class="brahmin-head">
+          <path d="M57 26l9-13 9 1 4 5 8 2v6l-11 3-9-4-5 9M71 13l-3-5m10 9 3-5"/>
+          <path stroke="#2b0f1c" stroke-width="2" d="M76 22h1"/>
+        </g>
+        <g class="brahmin-head brahmin-head-front">
+          <path d="M63 34l8-9 9 2 3 5 8 2-1 6-10 2-8-4-7 3M75 27l-1-5m8 8 3-4"/>
+          <path stroke="#2b0f1c" stroke-width="2" d="M79 34h1"/>
+        </g>
+      </g>
+    </svg>
+  </template>
+  <header class="band">
+    <img class="emblem" src="brand/emblem.png" alt="" width="46" height="46">
+    <div class="brand">
+      <h1>B for <span>Item Search</span></h1>
+      <p>What every character has right now, from your Invent-O-Matic dumps</p>
+    </div>
+    <div id="header-brahmin" class="brahmin-track brahmin-walk" data-brahmin="walk" aria-hidden="true">
     </div>
     <div class="folder">
       <span id="folder-path" class="folder-path">No folder chosen</span>
       <div class="folder-actions">
-        <button id="open-help" class="btn" type="button"><kbd>F1)</kbd> Help</button>
-        <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O)</kbd> Choose folder</button>
+        <button id="open-about" class="btn" type="button">About</button>
+        <button id="open-help" class="btn" type="button"><kbd>F1</kbd> Help</button>
+        <button id="choose-folder" class="btn" type="button"><kbd>Ctrl+O</kbd> Choose folder</button>
         <button id="pick-source" class="btn" type="button">Choose source file</button>
         <button id="auto-source" class="btn" type="button">Auto-detect</button>
-        <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5)</kbd> Refresh</button>
+        <button id="refresh" class="btn btn-primary" type="button" disabled><kbd>F5</kbd> Refresh</button>
       </div>
     </div>
   </header>
 
   <p id="source-path" class="source-path" role="status"></p>
   <div class="import-feedback">
+    <div id="import-brahmin" class="brahmin-feedback brahmin-rest" data-brahmin="rest" aria-hidden="true" hidden></div>
     <p id="import-status" role="status"></p>
   </div>
   <dialog id="confirm-import" class="help" aria-labelledby="confirm-import-message">
@@ -111,8 +132,18 @@
         <div id="result-actions" class="result-actions" hidden>
           <button id="collapse-all" class="btn" type="button">Collapse all</button>
           <button id="expand-all" class="btn" type="button">Expand all</button>
+          <button id="select-filtered" class="btn" type="button">Select filtered</button>
+          <button id="clear-export-selection" class="btn" type="button">Clear selection</button>
+          <label class="field export-scope">Export
+            <select id="export-scope">
+              <option value="filtered">Filtered results</option>
+              <option value="selected">Selected rows</option>
+            </select>
+          </label>
+          <span id="export-count" class="export-count" aria-live="polite"></span>
           <button id="export-csv" class="btn" type="button">Export CSV</button>
           <button id="export-json" class="btn" type="button">Export JSON</button>
+          <button id="export-txt" class="btn" type="button">Export TXT</button>
         </div>
       </div>
       <p id="export-status" class="export-status" role="status"></p>
@@ -124,18 +155,88 @@
     <section class="panel characters-panel" aria-labelledby="characters-title">
       <div class="panel-head">
         <h2 id="characters-title">Characters</h2>
+        <div class="result-actions">
+          <button id="backup-snapshots" class="btn" type="button">Back up snapshots</button>
+          <button id="restore-snapshots" class="btn" type="button">Restore backup</button>
+        </div>
       </div>
+      <p id="snapshot-status" class="export-status" role="status"></p>
       <ul id="characters" class="characters"></ul>
     </section>
 
-      <p id="characters-empty" class="empty" hidden>No character dumps loaded.</p>
+      <div id="characters-empty" class="empty" hidden>
+        <div class="empty-brahmin brahmin-rest" data-brahmin="rest" aria-hidden="true"></div>
+        <p>No character dumps loaded.</p>
+      </div>
     </section>
   </main>
+
+  <dialog id="remove-snapshot" class="help" aria-labelledby="remove-snapshot-message">
+    <p id="remove-snapshot-message"></p>
+    <form method="dialog">
+      <button class="btn" value="cancel" autofocus>Cancel</button>
+      <button class="btn" value="remove">Remove snapshot</button>
+    </form>
+  </dialog>
+
+  <dialog id="item-details" class="help" aria-labelledby="item-detail-title">
+    <div class="panel-head">
+      <h2 id="item-detail-title"></h2>
+      <form method="dialog"><button class="btn" autofocus>Close</button></form>
+    </div>
+    <div class="help-body item-detail-body">
+      <div class="item-detail-summary">
+        <p id="item-detail-meta"></p>
+        <ul id="item-detail-effects" class="effects" hidden></ul>
+        <button id="item-detail-wiki" class="btn" type="button" hidden>Fallout Wiki ↗</button>
+      </div>
+      <figure id="item-detail-figure" class="item-figure" hidden>
+        <img id="item-detail-image" alt="">
+        <figcaption>Source: your selected image</figcaption>
+      </figure>
+      <div class="result-actions">
+        <button id="item-image-choose" class="btn" type="button">Choose item image</button>
+        <button id="item-image-remove" class="btn" type="button" hidden>Remove image</button>
+      </div>
+      <p id="item-detail-status" role="status"></p>
+      <h3>Holdings</h3>
+      <div class="category-table">
+        <table aria-label="Holdings by character">
+          <thead><tr><th scope="col">Character</th><th scope="col" class="num">Inventory</th><th scope="col" class="num">Stash</th></tr></thead>
+          <tbody id="item-detail-holdings"></tbody>
+        </table>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="diagnostics" class="help" aria-labelledby="about-title">
+    <div class="panel-head">
+      <h2 id="about-title">About B for Item Search</h2>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </div>
+    <div class="help-body">
+      <div class="brahmin-pasture" aria-hidden="true">
+        <div class="brahmin-pasture-far brahmin-walk" data-brahmin="walk"></div>
+        <div class="brahmin-pasture-near brahmin-walk" data-brahmin="walk"></div>
+      </div>
+      <pre id="about-build-info"></pre>
+      <h3>Diagnostics</h3>
+      <p><label><input id="verbose-import" type="checkbox"> Include validation details in import logs</label></p>
+      <p>System information includes the detected install path. Review it before sharing.</p>
+      <div class="result-actions">
+        <button id="copy-build-info" class="btn" type="button">Copy build info</button>
+        <button id="copy-diagnostics" class="btn" type="button">Copy diagnostic log</button>
+        <button id="copy-system-info" class="btn" type="button">Copy system info</button>
+      </div>
+      <textarea id="diagnostic-text" aria-label="Diagnostic details" readonly rows="10"></textarea>
+      <p id="diagnostic-status" role="status"></p>
+    </div>
+  </dialog>
 
   <dialog id="help" class="help" aria-labelledby="help-title">
     <div class="panel-head">
       <h2 id="help-title">Help</h2>
-      <button id="close-help" class="btn" type="button"><kbd>Esc)</kbd> Close</button>
+      <button id="close-help" class="btn" type="button"><kbd>Esc</kbd> Close</button>
     </div>
     <div class="help-body">
       <section>
@@ -143,10 +244,11 @@
         <ol>
           <li>In game, open your stash box and run Invent-O-Matic's item extractor. It writes the character's
             inventory and stash as JSON into a file ending in <code>.ini</code>.</li>
-          <li>Copy each character's file into one folder under its own name, for example <code>Main.ini</code> and
-            <code>Mule.ini</code>. Files ending in <code>.json</code> are read too.</li>
-          <li>Press <b>Choose folder</b> and pick that folder. It's remembered for next time.</li>
-          <li>After extraction, press <b>Refresh</b> to import. Use <b>Auto-detect</b> to see the Steam candidate or <b>Choose source file</b> to set the exact path. Refresh shows the path it used.</li>
+          <li>Press <b>Choose folder</b> and pick a folder for saved snapshots. You can also open a folder with
+            previously copied <code>.ini</code> or <code>.json</code> dumps.</li>
+          <li>Use <b>Auto-detect</b> to preview the character, level, and freshness of the Steam dump, or use
+            <b>Choose source file</b> to pick the exact file.</li>
+          <li>Press <b>Refresh</b> to import. The source line shows the path used.</li>
         </ol>
         <p>An imported snapshot takes precedence over manually copied dumps for the same character. Files that can't be read
           are skipped and listed in a warning.</p>
@@ -159,10 +261,11 @@
           <dt>Both / Inventory / Stash</dt><dd>Chooses which counts are shown and totalled.</dd>
           <dt>Held by 2+ characters</dt><dd>Hides items only one character has.</dd>
           <dt>Categories</dt><dd>Check several categories or choose Only beside one. Click a section heading to toggle it, or use Collapse all and Expand all.</dd>
-          <dt>Export</dt><dd>Save the filtered results as CSV or JSON, including collapsed sections. To use Google Sheets, import the CSV there.</dd>
+          <dt>Export</dt><dd>Export filtered results or check item rows for selected export. CSV, JSON, and TXT save to a file you choose. The saved path appears below the controls.</dd>
           <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
-          <dt>Characters tab</dt><dd>See the save or import time for each character.</dd>
-          <dt>Fallout Wiki</dt><dd>Linked item names open Fallout Wiki in your browser.</dd>
+          <dt>Characters tab</dt><dd>See the save or import time and remove imported snapshots with confirmation. Back up imported snapshots or restore them into a new folder.</dd>
+          <dt>Item details</dt><dd>See an item’s holdings and effects, or attach a local PNG or JPEG thumbnail.</dd>
+          <dt>Fallout Wiki</dt><dd>Item names marked <b>Wiki ↗</b> open a verified Fallout Wiki page in your browser.</dd>
           <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
         </dl>
       </section>
@@ -180,12 +283,19 @@
 
       <section>
         <h3>Brahmin animation</h3>
-        <label><input id="animate-brahmin" type="checkbox" checked> Animate the header brahmin</label>
-        <p>The two-headed brahmin walks back and forth in the header and takes quicker steps during Refresh. It stays still with reduced motion enabled.</p>
-        <h3>What it can touch</h3>
+        <label><input id="animate-brahmin" type="checkbox" checked> Animate brahmin</label>
+        <p>Brahmin walk in the header and About, rest in empty views, and react during Refresh. They stay still with reduced motion enabled.</p>
+      </section>
+      <section>
+        <h3>About and diagnostics</h3>
+        <p>Open <b>About</b> to see build details and process memory or copy a diagnostic report.
+          Close the desktop before launching <code>b-for-item-search-tui</code>. The clients share snapshots and settings.</p>
+      </section>
+      <section>
+        <h3>Local files</h3>
         <p>Item Search reads dumps directly inside the folder you choose. Your inventory stays local. Exports are saved to the file you choose. On Refresh,
           it reads the selected or detected extractor output and saves a snapshot in the chosen folder. Conflicting
-          or empty replacements require confirmation. The app remembers your folder and manual dump source in its settings file.</p>
+          or empty replacements and snapshot removal require confirmation. Restore creates a new folder under the location you choose. The app remembers your folder and manual dump source in its settings file.</p>
         <ul>
           <li>Windows: <code>%APPDATA%\io.github.o1crimsor1o.inventoryviewer\settings.json</code></li>
           <li>Linux: <code>~/.config/io.github.o1crimsor1o.inventoryviewer/settings.json</code></li>

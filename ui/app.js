@@ -33,6 +33,9 @@ function categoryOf(item) {
   return item.itemType;
 }
 
+const selectedExportItems = new Set();
+let currentExportItems = [];
+
 const state = {
   folder: null,
   data: null,
@@ -59,6 +62,10 @@ const el = {
   itemCount: document.getElementById("item-count"),
   resultActions: document.getElementById("result-actions"),
   exportStatus: document.getElementById("export-status"),
+  exportScope: document.getElementById("export-scope"),
+  exportCount: document.getElementById("export-count"),
+  selectFiltered: document.getElementById("select-filtered"),
+  clearExportSelection: document.getElementById("clear-export-selection"),
   empty: document.getElementById("empty"),
   help: document.getElementById("help"),
   openHelp: document.getElementById("open-help"),
@@ -142,6 +149,7 @@ function relativeTime(unixMs) {
 // ---------------------------------------------------------------- loading
 
 async function chooseFolder() {
+  if (managingSnapshots || importing || choosingSource || state.loading) return;
   try {
     const folder = await invoke("pick_folder");
     if (folder) {
@@ -160,6 +168,8 @@ async function load() {
   el.refresh.disabled = true;
   try {
     state.data = await invoke("load_inventory");
+    selectedExportItems.clear();
+    el.exportScope.value = "filtered";
     populateCharacterFilter();
     render();
   } catch (err) {
@@ -191,11 +201,9 @@ function showMessage(text, isError, withButton) {
   el.empty.classList.toggle("error", Boolean(isError));
   if (!text) return;
   if (!isError) {
-    const brahmin = make("img", "empty-brahmin");
-    brahmin.src = "brand/resting-brahmin.svg";
-    brahmin.alt = "";
-    brahmin.width = 80;
-    brahmin.height = 45;
+    const brahmin = make("div", "empty-brahmin brahmin-rest");
+    brahmin.setAttribute("aria-hidden", "true");
+    addBrahmin(brahmin, "rest");
     el.empty.append(brahmin);
   }
   el.empty.append(make("p", null, text));
@@ -259,6 +267,13 @@ function renderCharacters() {
       make("span", "character-level", c.level != null ? `Lv ${c.level}` : ""),
       status,
     );
+    if (c.recordId) {
+      const remove = make("button", "btn snapshot-remove", "Remove snapshot");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove snapshot for ${c.name}`);
+      remove.addEventListener("click", () => removeSnapshot(c));
+      li.append(remove);
+    }
     return li;
   });
   el.characters.replaceChildren(...items);
@@ -329,30 +344,53 @@ function countCell(holding) {
 function itemRow(item) {
   const tr = make("tr");
 
-  const nameCell = make("td");
+  const selectionCell = make("td", "export-selection-cell");
+  const selection = make("input", "export-row-select");
+  selection.type = "checkbox";
+  const rowLabel = [item.name, item.stars ? `${item.stars} stars` : null, item.effects.join(", ")]
+    .filter(Boolean).join(", ");
+  selection.setAttribute("aria-label", `Select ${rowLabel} for export`);
+  selection.checked = selectedExportItems.has(item);
+  selection.addEventListener("change", () => {
+    if (selection.checked) {
+      selectedExportItems.add(item);
+      el.exportScope.value = "selected";
+    } else {
+      selectedExportItems.delete(item);
+    }
+    syncExportControls();
+  });
+  selectionCell.append(selection);
+
+  const nameCell = make("td", "item-identification");
+  const title = make("div", "item-title");
+  nameCell.append(title);
   if (item.wikiPage != null) {
-    const link = make("button", "item-name wiki-link", item.name);
+    const link = make("button", "wiki-link");
     link.type = "button";
-    link.title = "Open in Fallout Wiki";
+    link.setAttribute("aria-label", `Open ${item.name} in Fallout Wiki (external browser)`);
+    const marker = make("span", "wiki-marker", "Wiki ↗");
+    marker.setAttribute("aria-hidden", "true");
+    link.append(make("span", "item-name", item.name), marker);
     link.addEventListener("click", async () => {
       try {
-        await invoke("open_wiki_page", { page: item.wikiPage });
+        await openItemWiki(item);
       } catch (error) {
         importNotice(String(error));
       }
     });
-    nameCell.append(link);
+    title.append(link);
   } else {
-    nameCell.append(make("span", "item-name", item.name));
+    title.append(make("span", "item-name", item.name));
   }
   if (item.legendary) {
     const stars = Math.max(0, Math.min(5, item.stars ?? 0));
     if (stars > 0) {
       const starSpan = make("span", "stars", "★".repeat(stars));
       starSpan.title = `${stars}-star legendary`;
-      nameCell.append(starSpan);
+      title.append(starSpan);
     }
-    if (item.itemLevel != null) nameCell.append(make("span", "item-level", `Lv ${item.itemLevel}`));
+    if (item.itemLevel != null) title.append(make("span", "item-level", `Lv ${item.itemLevel}`));
     if (item.effects.length) {
       const effects = make("ul", "effects");
       for (const effect of item.effects) effects.append(make("li", null, effect));
@@ -360,13 +398,124 @@ function itemRow(item) {
     }
   }
 
+  const details = make("button", "item-details-button", "Details");
+  details.type = "button";
+  details.setAttribute("aria-label", `View details for ${item.name}`);
+  details.addEventListener("click", () => showItemDetails(item));
+  title.append(details);
+
   const total = make("td", "num total");
   total.append(make("span", "count", rowTotal(item).toLocaleString()));
 
-  tr.append(nameCell, make("td", "type", TYPE_LABELS[item.itemType] ?? item.itemType), total);
+  tr.append(selectionCell, nameCell, make("td", "type", TYPE_LABELS[item.itemType] ?? item.itemType), total);
   for (const c of visibleCharacters()) tr.append(countCell(item.holdings[c.name]));
   return tr;
 }
+
+const itemDetailDialog = document.getElementById("item-details");
+const itemDetailTitle = document.getElementById("item-detail-title");
+const itemDetailMeta = document.getElementById("item-detail-meta");
+const itemDetailEffects = document.getElementById("item-detail-effects");
+const itemDetailWiki = document.getElementById("item-detail-wiki");
+const itemDetailFigure = document.getElementById("item-detail-figure");
+const itemDetailImage = document.getElementById("item-detail-image");
+const itemDetailHoldings = document.getElementById("item-detail-holdings");
+const itemImageChoose = document.getElementById("item-image-choose");
+const itemImageRemove = document.getElementById("item-image-remove");
+const itemDetailStatus = document.getElementById("item-detail-status");
+let detailItem = null;
+let changingImage = false;
+
+function openItemWiki(item) {
+  return invoke("open_wiki_page", { page: item.wikiPage });
+}
+
+function itemImageKey(item) {
+  return { itemType: item.itemType, name: item.name };
+}
+
+function showItemImage(image) {
+  itemDetailFigure.hidden = !image;
+  itemImageRemove.hidden = !image;
+  itemImageChoose.textContent = image ? "Replace image" : "Choose item image";
+  if (image) {
+    itemDetailImage.alt = `Selected image for ${detailItem.name}`;
+    itemDetailImage.src = image;
+  } else {
+    itemDetailImage.removeAttribute("src");
+    itemDetailImage.alt = "";
+  }
+}
+
+async function showItemDetails(item) {
+  if (itemDetailDialog.open || changingImage) return;
+  detailItem = item;
+  itemDetailTitle.textContent = item.name;
+  itemDetailMeta.textContent = [
+    CATEGORY_LABELS[categoryOf(item)] ?? item.itemType,
+    item.stars ? `${item.stars}★` : null,
+    item.itemLevel != null ? `Lv ${item.itemLevel}` : null,
+  ].filter(Boolean).join(" · ");
+  itemDetailEffects.replaceChildren(...item.effects.map(effect => make("li", null, effect)));
+  itemDetailEffects.hidden = item.effects.length === 0;
+  itemDetailWiki.hidden = item.wikiPage == null;
+  itemDetailHoldings.replaceChildren(...state.data.characters.map(({ name }) => {
+    const row = make("tr");
+    const character = make("th", null, name);
+    character.scope = "row";
+    const holding = item.holdings[name];
+    row.append(character, make("td", "num", (holding?.inventory ?? 0).toLocaleString()),
+      make("td", "num", (holding?.stash ?? 0).toLocaleString()));
+    return row;
+  }));
+  itemDetailStatus.textContent = "";
+  showItemImage(null);
+  itemImageChoose.disabled = true;
+  itemDetailDialog.showModal();
+  const isCurrent = () => itemDetailDialog.open && detailItem === item;
+  try {
+    const image = await invoke("item_image", itemImageKey(item));
+    if (isCurrent() && !changingImage) showItemImage(image);
+  } catch (err) {
+    if (isCurrent()) itemDetailStatus.textContent = String(err);
+  } finally {
+    if (isCurrent() && !changingImage) itemImageChoose.disabled = false;
+  }
+}
+
+async function changeItemImage(remove) {
+  const item = detailItem;
+  if (!item || changingImage) return;
+  changingImage = true;
+  itemImageChoose.disabled = itemImageRemove.disabled = true;
+  itemDetailStatus.textContent = "";
+  try {
+    const result = await invoke("change_item_image", { ...itemImageKey(item), remove });
+    if (itemDetailDialog.open && detailItem === item && result.status !== "cancelled") {
+      showItemImage(result.image ?? null);
+      itemDetailStatus.textContent = remove ? "Image removed." : "Image saved on this device.";
+    }
+  } catch (err) {
+    if (itemDetailDialog.open) itemDetailStatus.textContent = String(err);
+  } finally {
+    changingImage = false;
+    itemImageChoose.disabled = itemImageRemove.disabled = false;
+  }
+}
+
+itemDetailDialog.addEventListener("close", () => {
+  showItemImage(null);
+  detailItem = null;
+});
+itemImageChoose.addEventListener("click", () => changeItemImage(false));
+itemImageRemove.addEventListener("click", () => changeItemImage(true));
+itemDetailWiki.addEventListener("click", async () => {
+  try {
+    if (detailItem?.wikiPage != null) await openItemWiki(detailItem);
+  } catch (err) {
+    itemDetailStatus.textContent = String(err);
+  }
+});
 
 function syncCollapsed(section) {
   const category = section.dataset.category;
@@ -389,6 +538,7 @@ function renderTable() {
   rememberView();
   const characters = visibleCharacters();
   const rows = visibleItems();
+  currentExportItems = rows;
   el.sections.replaceChildren();
   for (const [category, items] of groupItems(rows)) {
     const section = make("details", "inventory-category");
@@ -406,7 +556,7 @@ function renderTable() {
     const table = make("table");
     table.setAttribute("aria-label", CATEGORY_LABELS[category]);
     const headings = table.createTHead().insertRow();
-    headings.append(headerCell("Item"), headerCell("Type"), headerCell("Total", true),
+    headings.append(headerCell("Select"), headerCell("Item"), headerCell("Type"), headerCell("Total", true),
       ...characters.map(({ name }) => headerCell(name, true)));
     const body = table.createTBody();
     for (const item of items) body.append(itemRow(item));
@@ -414,7 +564,8 @@ function renderTable() {
     section.append(summary, wrap);
     el.sections.append(section);
   }
-  el.resultActions.hidden = rows.length === 0;
+  el.resultActions.hidden = rows.length === 0 && selectedExportItems.size === 0;
+  syncExportControls();
   el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
   showMessage(rows.length ? "" : "Nothing matches these filters.");
 }
@@ -508,9 +659,39 @@ for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
   });
 }
 
+function exportableItems(items) {
+  return el.exportScope.value === "selected"
+    ? items.filter(item => selectedExportItems.has(item))
+    : items;
+}
+
+function syncExportControls() {
+  const count = exportableItems(currentExportItems).length;
+  const hiddenSelection = selectedExportItems.size
+    - currentExportItems.reduce((sum, item) => sum + Number(selectedExportItems.has(item)), 0);
+  const noun = count === 1 ? "row" : "rows";
+  el.exportCount.textContent = `${count.toLocaleString()} ${noun}${hiddenSelection ? ` · ${hiddenSelection} selected outside filters` : ""}`;
+  el.selectFiltered.disabled = currentExportItems.length === 0;
+  el.clearExportSelection.disabled = selectedExportItems.size === 0;
+  for (const button of exportButtons) button.disabled = exporting || count === 0;
+}
+
+el.exportScope.addEventListener("change", syncExportControls);
+el.selectFiltered.addEventListener("click", () => {
+  for (const item of visibleItems()) selectedExportItems.add(item);
+  el.exportScope.value = "selected";
+  renderTable();
+});
+el.clearExportSelection.addEventListener("click", () => {
+  selectedExportItems.clear();
+  for (const input of el.sections.querySelectorAll(".export-row-select")) input.checked = false;
+  el.exportScope.value = "filtered";
+  syncExportControls();
+});
+
 function exportRows() {
   const characters = visibleCharacters();
-  return groupItems(visibleItems()).flatMap(([category, items]) => items.map(item => ({
+  return groupItems(exportableItems(visibleItems())).flatMap(([category, items]) => items.map(item => ({
     name: item.name,
     category: CATEGORY_LABELS[category],
     type: TYPE_LABELS[item.itemType] ?? item.itemType,
@@ -552,26 +733,57 @@ function exportCsv(rows) {
   return lines.map(line => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
-const exportButtons = ["csv", "json"].map(format => document.getElementById(`export-${format}`));
-for (const [index, format] of ["csv", "json"].entries()) {
+function exportTxt(rows) {
+  const textLine = value => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
+  const lines = [`B for Item Search · ${state.location} · ${rows.length} ${rows.length === 1 ? "row" : "rows"}`];
+  let category = null;
+  for (const row of rows) {
+    if (category !== row.category) {
+      category = row.category;
+      lines.push("", category);
+    }
+    const meta = [
+      row.stars ? `${row.stars}★` : "",
+      row.itemLevel != null ? `Lv ${row.itemLevel}` : "",
+    ].filter(Boolean).join(" · ");
+    lines.push(`  ${textLine(row.name)}${meta ? ` (${meta})` : ""} — ${row.total} total`);
+    for (const effect of row.effects) lines.push(`    • ${textLine(effect)}`);
+    for (const holding of row.holdings) {
+      const counts = [];
+      if ("inventory" in holding) counts.push(`${holding.inventory} inventory`);
+      if ("stash" in holding) counts.push(`${holding.stash} stash`);
+      lines.push(`    ${textLine(holding.character)}: ${counts.join(" · ")}`);
+    }
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
+const exportFormats = {
+  csv: exportCsv,
+  json: rows => JSON.stringify({ location: state.location, items: rows }, null, 2) + "\n",
+  txt: exportTxt,
+};
+const exportButtons = Object.keys(exportFormats).map(format => document.getElementById(`export-${format}`));
+let exporting = false;
+Object.entries(exportFormats).forEach(([format, encode], index) => {
   exportButtons[index].addEventListener("click", async () => {
-    if (!state.data || exportButtons.some(button => button.disabled)) return;
+    if (!state.data || exporting) return;
     const rows = exportRows();
     if (!rows.length) return;
-    for (const button of exportButtons) button.disabled = true;
+    exporting = true;
+    syncExportControls();
     el.exportStatus.textContent = "";
     try {
-      const content = format === "csv" ? exportCsv(rows)
-        : JSON.stringify({ location: state.location, items: rows }, null, 2) + "\n";
-      const saved = await invoke("save_export", { format, content });
-      if (saved) el.exportStatus.textContent = `Exported ${rows.length.toLocaleString()} rows to ${format.toUpperCase()}.`;
+      const path = await invoke("save_export", { format, content: encode(rows) });
+      if (path) el.exportStatus.textContent = `Exported ${rows.length.toLocaleString()} ${rows.length === 1 ? "row" : "rows"} to ${path}`;
     } catch (error) {
       el.exportStatus.textContent = `Export failed: ${error}`;
     } finally {
-      for (const button of exportButtons) button.disabled = false;
+      exporting = false;
+      syncExportControls();
     }
   });
-}
+});
 
 el.characterFilter.addEventListener("change", () => {
   selectedCharacter = el.characterFilter.value;
@@ -621,10 +833,20 @@ el.choose.addEventListener("click", chooseFolder);
 const importStatus = document.getElementById("import-status");
 const animateBrahmin = document.getElementById("animate-brahmin");
 const headerBrahmin = document.getElementById("header-brahmin");
+const importBrahmin = document.getElementById("import-brahmin");
+
+function addBrahmin(container, pose) {
+  const art = document.getElementById(`brahmin-${pose}`);
+  container.replaceChildren(art.content.cloneNode(true));
+}
+
+for (const container of document.querySelectorAll("[data-brahmin]")) {
+  addBrahmin(container, container.dataset.brahmin);
+}
 
 function updateBrahminMotion() {
-  headerBrahmin.classList.toggle("animate", animateBrahmin.checked);
-  headerBrahmin.classList.toggle("paused", document.hidden || !document.hasFocus());
+  document.body.classList.toggle("brahmin-animated", animateBrahmin.checked);
+  document.body.classList.toggle("brahmin-paused", document.hidden || !document.hasFocus());
 }
 
 animateBrahmin.checked = savedView.animate !== false;
@@ -643,7 +865,12 @@ const sourcePath = document.getElementById("source-path");
 let manualSource = false;
 let choosingSource = false;
 
-function showSource(path, checked = false, used = false) {
+function showSource(path, checked = false, used = false, preview = null) {
+  const labels = { new: "New dump", current: "Current dump", old: "Older dump", different: "Different dump" };
+  if (preview) {
+    sourcePath.textContent = `Source · Auto-detected: ${preview.character} (Lv ${preview.level}) · ${labels[preview.status]} · ${preview.path}`;
+    return;
+  }
   if (manualSource && path) sourcePath.textContent = `Source · Manual: ${path}`;
   else if (path) sourcePath.textContent = `Source · ${used ? "Auto-detected" : "Steam candidate"}: ${path}`;
   else sourcePath.textContent = checked ? "Source · No Steam dump found. Choose source file to set the path."
@@ -652,24 +879,39 @@ function showSource(path, checked = false, used = false) {
 let importing = false;
 let noticeTimer;
 
-function importNotice(message) {
+function importNotice(message, working = false) {
   clearTimeout(noticeTimer);
+  const saved = message?.startsWith("Saved ");
   importStatus.textContent = message ?? "";
-  if (message?.startsWith("Saved ")) {
-    noticeTimer = setTimeout(() => { importStatus.textContent = ""; }, 5000);
+  importBrahmin.hidden = !working && !saved;
+  if (!importBrahmin.hidden) {
+    const pose = working ? "walk" : "rest";
+    importBrahmin.classList.toggle("brahmin-working", working);
+    importBrahmin.classList.toggle("brahmin-rest", !working);
+    importBrahmin.classList.toggle("brahmin-cheer", saved);
+    addBrahmin(importBrahmin, pose);
   }
+  if (saved) noticeTimer = setTimeout(() => importNotice(""), 5000);
 }
 
 async function setSource(clear) {
-  if (choosingSource || importing) return;
+  if (choosingSource || importing || managingSnapshots) return;
   choosingSource = true;
   for (const button of [pickSource, autoSource, el.refresh]) button.disabled = true;
   try {
     const path = await invoke("pick_source", { clear });
     if (clear || path) {
       manualSource = !clear;
-      showSource(path, true);
-      importNotice(path ? "Press Refresh to import." : "");
+      if (clear) {
+        showSource(null);
+        importNotice("Checking Steam for an inventory dump…", true);
+        const preview = await invoke("preview_source");
+        showSource(preview?.path, true, false, preview);
+        importNotice(preview ? "Press Refresh to import." : "");
+      } else {
+        showSource(path, true);
+        importNotice("Press Refresh to import.");
+      }
     }
   } catch (err) {
     importNotice(String(err));
@@ -681,16 +923,17 @@ async function setSource(clear) {
 }
 
 async function refresh() {
-  if (!state.folder || importing || choosingSource || state.loading) return;
+  if (!state.folder || importing || choosingSource || state.loading || managingSnapshots) return;
   importing = true;
   headerBrahmin.classList.add("walking");
   for (const button of [el.refresh, el.choose, pickSource, autoSource]) button.disabled = true;
-  importNotice("Checking for an inventory dump…");
+  importNotice("Checking for an inventory dump…", true);
   try {
     let result = await invoke("refresh_inventory", { confirmation: null, cancel: false });
     showSource(result.source, true, true);
     if (result.status === "confirm") {
       headerBrahmin.classList.remove("walking");
+      importBrahmin.hidden = true;
       document.getElementById("confirm-import-message").textContent = result.message;
       confirmImport.returnValue = "cancel";
       confirmImport.showModal();
@@ -718,6 +961,118 @@ el.refresh.addEventListener("click", refresh);
 pickSource.addEventListener("click", () => setSource(false));
 autoSource.addEventListener("click", () => setSource(true));
 
+const snapshotStatus = document.getElementById("snapshot-status");
+const removeDialog = document.getElementById("remove-snapshot");
+let managingSnapshots = false;
+
+async function manageSnapshots(action) {
+  if (managingSnapshots || importing || choosingSource || state.loading) return;
+  managingSnapshots = true;
+  snapshotStatus.textContent = "";
+  try {
+    await action();
+  } catch (err) {
+    snapshotStatus.textContent = String(err);
+  } finally {
+    managingSnapshots = false;
+  }
+}
+
+function removeSnapshot(character) {
+  return manageSnapshots(async () => {
+    document.getElementById("remove-snapshot-message").textContent =
+      `Remove the imported snapshot for ${character.name}? Any manually copied dump remains available.`;
+    removeDialog.returnValue = "cancel";
+    removeDialog.showModal();
+    await new Promise(resolve => removeDialog.addEventListener("close", resolve, { once: true }));
+    if (removeDialog.returnValue !== "remove") return;
+    await invoke("remove_snapshot", { recordId: character.recordId, updatedUnixMs: character.updatedUnixMs });
+    await load();
+    snapshotStatus.textContent = `Removed ${character.name}’s imported snapshot.`;
+  });
+}
+
+document.getElementById("backup-snapshots").addEventListener("click", () => manageSnapshots(async () => {
+  const count = await invoke("backup_snapshots");
+  if (count != null) snapshotStatus.textContent = `Backed up ${count} snapshot${count === 1 ? "" : "s"}.`;
+}));
+
+document.getElementById("restore-snapshots").addEventListener("click", () => manageSnapshots(async () => {
+  const folder = await invoke("restore_snapshots");
+  if (folder) {
+    state.folder = folder;
+    showFolder();
+    await load();
+    snapshotStatus.textContent = "Restored and opened the snapshots folder.";
+  }
+}));
+
+const diagnosticsDialog = document.getElementById("diagnostics");
+const diagnosticText = document.getElementById("diagnostic-text");
+const aboutBuildInfo = document.getElementById("about-build-info");
+const diagnosticStatus = document.getElementById("diagnostic-status");
+const verboseImport = document.getElementById("verbose-import");
+
+async function updateDiagnostics(verbose = null) {
+  const details = await invoke("diagnostics", { verbose });
+  verboseImport.checked = details.verboseImport;
+  diagnosticText.value = details.log;
+  aboutBuildInfo.textContent = details.buildInfo;
+}
+
+document.getElementById("open-about").addEventListener("click", async () => {
+  diagnosticStatus.textContent = "";
+  diagnosticText.value = "";
+  aboutBuildInfo.textContent = "";
+  diagnosticsDialog.showModal();
+  try {
+    await updateDiagnostics();
+  } catch (err) {
+    diagnosticStatus.textContent = String(err);
+  }
+});
+
+verboseImport.addEventListener("change", async () => {
+  verboseImport.disabled = true;
+  try {
+    await updateDiagnostics(verboseImport.checked);
+    diagnosticStatus.textContent = "Diagnostic preference saved.";
+  } catch (err) {
+    verboseImport.checked = !verboseImport.checked;
+    diagnosticStatus.textContent = String(err);
+  } finally {
+    verboseImport.disabled = false;
+  }
+});
+
+async function copyDiagnosticText(read) {
+  try {
+    diagnosticText.value = await read();
+  } catch (err) {
+    diagnosticStatus.textContent = String(err);
+    return;
+  }
+  if (!diagnosticText.value) {
+    diagnosticStatus.textContent = "No report available.";
+    return;
+  }
+  try {
+    diagnosticText.focus();
+    diagnosticText.select();
+    if (!document.execCommand("copy")) await navigator.clipboard.writeText(diagnosticText.value);
+    diagnosticStatus.textContent = "Copied to clipboard.";
+  } catch {
+    diagnosticStatus.textContent = "Copy was unavailable. You can copy the selected text manually.";
+  }
+}
+
+document.getElementById("copy-build-info").addEventListener("click", () =>
+  copyDiagnosticText(() => aboutBuildInfo.textContent));
+document.getElementById("copy-diagnostics").addEventListener("click", () =>
+  copyDiagnosticText(async () => (await invoke("diagnostics", { verbose: null })).log));
+document.getElementById("copy-system-info").addEventListener("click", () =>
+  copyDiagnosticText(() => invoke("system_info")));
+
 function showHelp() {
   if (!el.help.open) el.help.showModal();
 }
@@ -729,6 +1084,7 @@ el.help.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (diagnosticsDialog.open || removeDialog.open || itemDetailDialog.open) return;
   if (event.key === "F1") {
     event.preventDefault();
     showHelp();
@@ -754,7 +1110,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("contextmenu", (event) => {
-  if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
 });
 
 (async function start() {

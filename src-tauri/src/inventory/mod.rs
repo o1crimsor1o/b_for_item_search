@@ -7,7 +7,7 @@ pub mod model;
 pub mod types;
 
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -159,7 +159,7 @@ fn too_large(file_name: &str, limits: &Limits) -> String {
 /// Re-checks the opened handle and caps the read, because the file can change
 /// between the directory scan and the open.
 fn read_capped(path: &Path, max_bytes: u64) -> io::Result<Option<Vec<u8>>> {
-    let file = File::open(path)?;
+    let file = crate::import::open_regular(path).map_err(io::Error::other)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(io::Error::new(
@@ -221,11 +221,19 @@ pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
             } else {
                 name
             };
+            let metadata = loaded
+                .dump
+                .import_metadata
+                .as_ref()
+                .filter(|meta| meta["version"] == 1);
             let summary = CharacterSummary {
+                record_id: metadata.and_then(crate::snapshots::record_id),
                 name: name.clone(),
                 level: inventory.character_info.level,
                 file: loaded.file_name.clone(),
-                updated_unix_ms,
+                updated_unix_ms: metadata
+                    .and_then(|meta| meta["importedUnixMs"].as_u64())
+                    .or(updated_unix_ms),
                 managed: loaded
                     .dump
                     .import_metadata

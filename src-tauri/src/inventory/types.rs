@@ -1,9 +1,9 @@
 //! Port of `ItemTypes.as` from Invent-O-Matic-Stash: maps the game's `filterFlag`
 //! bitmask to a coarse item category.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ItemType {
     Weapon,

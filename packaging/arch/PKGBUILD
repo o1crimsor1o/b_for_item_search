@@ -33,16 +33,16 @@ prepare() {
 
 build() {
   cd "$_repo"
-  make CARGO_ARGS=--frozen
+  make TAURI_CLI=/usr/bin/cargo-tauri CARGO_ARGS=--frozen linux
 }
 
 check() {
   cd "$_repo/src-tauri"
-  cargo test --frozen
+  cargo test --frozen --features tui
 }
 
 package() {
   cd "$_repo"
-  make install DESTDIR="$pkgdir" PREFIX=/usr
+  make install install-tui DESTDIR="$pkgdir" PREFIX=/usr
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
