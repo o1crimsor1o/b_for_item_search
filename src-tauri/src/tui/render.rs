@@ -14,6 +14,8 @@ const ACCENT: Color = Color::Rgb(0xF4, 0xA3, 0xBE);
 const INK: Color = Color::Rgb(0x2B, 0x0F, 0x1C);
 const DIM: Color = Color::Rgb(0xBD, 0xA3, 0xAD);
 const BOX: Color = Color::Rgb(0x9A, 0x5C, 0x72);
+const BACKGROUND: Color = Color::Rgb(0x19, 0x12, 0x16);
+const TEXT: Color = Color::Rgb(0xF7, 0xE8, 0xEC);
 
 /// A titled box with a visible outline and the title in the accent color.
 fn panel<'a>() -> Block<'a> {
@@ -47,6 +49,10 @@ fn selected() -> Style {
 
 pub fn draw(frame: &mut Frame<'_>, app: &App) {
     let area = frame.area();
+    frame.render_widget(
+        Block::new().style(Style::default().fg(TEXT).bg(BACKGROUND)),
+        area,
+    );
     if area.width < 38 || area.height < 16 {
         frame.render_widget(
             Paragraph::new("Resize to at least 38 × 16. Press q to quit.")
