@@ -4,34 +4,13 @@
 
 const { invoke } = window.__TAURI__.core;
 
-const TYPE_LABELS = {
-  WEAPON: "Weapon",
-  ARMOR: "Armor",
-  APPAREL: "Apparel",
-  FOOD_WATER: "Food & water",
-  AID: "Aid",
-  NOTES: "Notes & plans",
-  MISC: "Misc",
-  MODS: "Mods",
-  AMMO: "Ammo",
-  HOLO: "Holotapes",
-  JUNK: "Junk",
-  OTHER: "Other",
-};
+let categoryDefinitions = [];
+let categoryLabels = new Map();
 
-const CATEGORY_ORDER = [
-  "WEAPON", "ARMOR", "APPAREL", "FOOD_WATER", "AID", "BOBBLEHEADS", "MAGAZINES",
-  "MISC", "HOLO", "NOTES", "JUNK", "MODS", "AMMO", "OTHER",
-];
-const CATEGORY_LABELS = { ...TYPE_LABELS, BOBBLEHEADS: "Bobbleheads", MAGAZINES: "Magazines" };
-const MAGAZINE_SERIES = /^(astoundingly awesome tales|backwoodsman|grognak the barbarian|guns and bullets|live & love|scouts[’'] life|tales from the west virginia hills|tesla science|tumblers today|u\.s\. covert operations manual|unstoppables)\b/i;
-
-function categoryOf(item) {
-  if (!["AID", "NOTES", "MISC", "OTHER"].includes(item.itemType)) return item.itemType;
-  if (/^(?:vault[- ]tec\s+)?bobblehead\s*:/i.test(item.name)) return "BOBBLEHEADS";
-  if (MAGAZINE_SERIES.test(item.name)) return "MAGAZINES";
-  return item.itemType;
-}
+const selectedExportItems = new Set();
+let currentExportItems = [];
+let viewRequest = 0;
+let projecting = false;
 
 const state = {
   folder: null,
@@ -59,6 +38,10 @@ const el = {
   itemCount: document.getElementById("item-count"),
   resultActions: document.getElementById("result-actions"),
   exportStatus: document.getElementById("export-status"),
+  exportScope: document.getElementById("export-scope"),
+  exportCount: document.getElementById("export-count"),
+  selectFiltered: document.getElementById("select-filtered"),
+  clearExportSelection: document.getElementById("clear-export-selection"),
   empty: document.getElementById("empty"),
   help: document.getElementById("help"),
   openHelp: document.getElementById("open-help"),
@@ -79,9 +62,6 @@ for (const button of el.locationButtons) {
   button.setAttribute("aria-checked", String(button.dataset.location === state.location));
 }
 const hiddenCategories = new Set(Array.isArray(savedView.hiddenCategories) ? savedView.hiddenCategories : []);
-if (savedView.type && CATEGORY_ORDER.includes(savedView.type)) {
-  for (const category of CATEGORY_ORDER) if (category !== savedView.type) hiddenCategories.add(category);
-}
 const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
 let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
 const views = ["inventory", "characters"];
@@ -118,17 +98,6 @@ function make(tag, className, text) {
   return node;
 }
 
-function countIn(holding) {
-  if (!holding) return 0;
-  if (state.location === "inventory") return holding.inventory;
-  if (state.location === "stash") return holding.stash;
-  return holding.inventory + holding.stash;
-}
-
-function rowTotal(item) {
-  return visibleCharacters().reduce((sum, c) => sum + countIn(item.holdings[c.name]), 0);
-}
-
 function relativeTime(unixMs) {
   if (unixMs == null) return "update time unknown";
   const minutes = Math.round((Date.now() - unixMs) / 60000);
@@ -142,6 +111,7 @@ function relativeTime(unixMs) {
 // ---------------------------------------------------------------- loading
 
 async function chooseFolder() {
+  if (managingSnapshots || importing || choosingSource || state.loading) return;
   try {
     const folder = await invoke("pick_folder");
     if (folder) {
@@ -157,13 +127,21 @@ async function chooseFolder() {
 async function load() {
   if (!state.folder || state.loading) return;
   state.loading = true;
+  viewRequest++;
+  projecting = false;
   el.refresh.disabled = true;
+  el.sections.inert = true;
+  syncExportControls();
   try {
     state.data = await invoke("load_inventory");
+    selectedExportItems.clear();
+    el.exportScope.value = "filtered";
     populateCharacterFilter();
-    render();
+    await render();
   } catch (err) {
     state.data = null;
+    currentExportItems = [];
+    selectedExportItems.clear();
     renderWarnings([]);
     el.characters.replaceChildren();
     document.getElementById("characters-empty").hidden = false;
@@ -173,6 +151,8 @@ async function load() {
     showMessage(String(err), true);
   } finally {
     state.loading = false;
+    el.sections.inert = false;
+    syncExportControls();
     el.refresh.disabled = !state.folder || choosingSource;
   }
 }
@@ -191,11 +171,9 @@ function showMessage(text, isError, withButton) {
   el.empty.classList.toggle("error", Boolean(isError));
   if (!text) return;
   if (!isError) {
-    const brahmin = make("img", "empty-brahmin");
-    brahmin.src = "brand/resting-brahmin.svg";
-    brahmin.alt = "";
-    brahmin.width = 80;
-    brahmin.height = 45;
+    const brahmin = make("div", "empty-brahmin brahmin-rest");
+    brahmin.setAttribute("aria-hidden", "true");
+    addBrahmin(brahmin, "rest");
     el.empty.append(brahmin);
   }
   el.empty.append(make("p", null, text));
@@ -227,12 +205,6 @@ function populateCharacterFilter() {
   el.characterFilter.value = match?.name ?? "";
 }
 
-function visibleCharacters() {
-  return el.characterFilter.value
-    ? state.data.characters.filter(({ name }) => name === el.characterFilter.value)
-    : state.data.characters;
-}
-
 function renderWarnings(warnings) {
   el.warnings.replaceChildren();
   el.warnings.hidden = warnings.length === 0;
@@ -259,55 +231,31 @@ function renderCharacters() {
       make("span", "character-level", c.level != null ? `Lv ${c.level}` : ""),
       status,
     );
+    if (c.recordId) {
+      const remove = make("button", "btn snapshot-remove", "Remove snapshot");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove snapshot for ${c.name}`);
+      remove.addEventListener("click", () => removeSnapshot(c));
+      li.append(remove);
+    }
     return li;
   });
   el.characters.replaceChildren(...items);
 }
 
-function parseSearch(query) {
-  let text = query.trim().toLowerCase();
-  const stars = text.match(/\bstars?:\s*([1-5])\b|\b([1-5])(?:\s*[-–]\s*|\s+)stars?\b|\b([1-5])\s*★/);
-  if (stars) {
-    text = text.replace(stars[0], " ").trim().replace(/\s+/g, " ")
-      .replace(/^show me(?:\s+|$)/, "").replace(/^all(?:\s+the)?(?:\s+|$)/, "")
-      .replace(/\s+i have[?.!]*$/, "").trim();
-  }
-  return { text, stars: stars ? Number(stars[1] ?? stars[2] ?? stars[3]) : null };
-}
-
-function visibleItems() {
-  const query = parseSearch(el.search.value);
-  const sharedOnly = el.sharedOnly.checked;
-  const legendaryOnly = el.legendaryOnly.checked;
-  const characters = state.data.characters;
-
-  const rows = state.data.items.filter((item) => {
-    if (hiddenCategories.has(categoryOf(item))) return false;
-    if (legendaryOnly && !item.legendary) return false;
-    if (query.stars !== null && item.stars !== query.stars) return false;
-    if (query.text) {
-      const haystack = [item.name, ...item.effects].join("\n").toLowerCase();
-      if (!haystack.includes(query.text)) return false;
-    }
-    const holders = characters.filter((c) => countIn(item.holdings[c.name]) > 0).length;
-    if (holders === 0 || (el.characterFilter.value && countIn(item.holdings[el.characterFilter.value]) === 0)) return false;
-    if (sharedOnly && holders < 2) return false;
-    return true;
-  });
-
+function inventoryQuery() {
   const { key, dir } = state.sort;
-  const valueOf = (item) => {
-    if (key === "name") return item.name.toLowerCase();
-    if (key === "total") return rowTotal(item);
-    return countIn(item.holdings[key.slice("character:".length)]);
+  return {
+    query: el.search.value,
+    character: el.characterFilter.value || null,
+    hidden: categoryDefinitions.flatMap(([key], index) => hiddenCategories.has(key) ? [index] : []),
+    location: state.location,
+    shared: el.sharedOnly.checked,
+    legendary: el.legendaryOnly.checked,
+    sort: key === "name" ? (dir === -1 ? "ReverseName" : "Name")
+      : key === "total" ? (dir === -1 ? "Quantity" : "ReverseQuantity") : "Character",
+    sort_character: key.startsWith("character:") ? key.slice("character:".length) : null,
   };
-  rows.sort((a, b) => {
-    const va = valueOf(a);
-    const vb = valueOf(b);
-    const cmp = typeof va === "number" ? va - vb : va.localeCompare(vb);
-    return cmp * dir || a.name.localeCompare(b.name);
-  });
-  return rows;
 }
 
 function headerCell(label, numeric) {
@@ -316,43 +264,65 @@ function headerCell(label, numeric) {
   return th;
 }
 
-function countCell(holding) {
+function countCell(count, holding, location) {
   const td = make("td", "num");
-  const count = countIn(holding);
   td.append(make("span", count ? "count" : "count zero", count ? count.toLocaleString() : "–"));
-  if (state.location === "both" && holding && holding.inventory && holding.stash) {
+  if (location === "both" && holding && holding.inventory && holding.stash) {
     td.append(make("span", "split", `${holding.inventory} inv · ${holding.stash} stash`));
   }
   return td;
 }
 
-function itemRow(item) {
+function itemRow(item, row, characters, category, location) {
   const tr = make("tr");
 
-  const nameCell = make("td");
+  const selectionCell = make("td", "export-selection-cell");
+  const selection = make("input", "export-row-select");
+  selection.type = "checkbox";
+  const rowLabel = [item.name, item.stars ? `${item.stars} stars` : null, item.effects.join(", ")]
+    .filter(Boolean).join(", ");
+  selection.setAttribute("aria-label", `Select ${rowLabel} for export`);
+  selection.checked = selectedExportItems.has(row.index);
+  selection.addEventListener("change", () => {
+    if (selection.checked) {
+      selectedExportItems.add(row.index);
+      el.exportScope.value = "selected";
+    } else {
+      selectedExportItems.delete(row.index);
+    }
+    syncExportControls();
+  });
+  selectionCell.append(selection);
+
+  const nameCell = make("td", "item-identification");
+  const title = make("div", "item-title");
+  nameCell.append(title);
   if (item.wikiPage != null) {
-    const link = make("button", "item-name wiki-link", item.name);
+    const link = make("button", "wiki-link");
     link.type = "button";
-    link.title = "Open in Fallout Wiki";
+    link.setAttribute("aria-label", `Open ${item.name} in Fallout Wiki (external browser)`);
+    const marker = make("span", "wiki-marker", "Wiki ↗");
+    marker.setAttribute("aria-hidden", "true");
+    link.append(make("span", "item-name", item.name), marker);
     link.addEventListener("click", async () => {
       try {
-        await invoke("open_wiki_page", { page: item.wikiPage });
+        await openItemWiki(item);
       } catch (error) {
         importNotice(String(error));
       }
     });
-    nameCell.append(link);
+    title.append(link);
   } else {
-    nameCell.append(make("span", "item-name", item.name));
+    title.append(make("span", "item-name", item.name));
   }
   if (item.legendary) {
     const stars = Math.max(0, Math.min(5, item.stars ?? 0));
     if (stars > 0) {
       const starSpan = make("span", "stars", "★".repeat(stars));
       starSpan.title = `${stars}-star legendary`;
-      nameCell.append(starSpan);
+      title.append(starSpan);
     }
-    if (item.itemLevel != null) nameCell.append(make("span", "item-level", `Lv ${item.itemLevel}`));
+    if (item.itemLevel != null) title.append(make("span", "item-level", `Lv ${item.itemLevel}`));
     if (item.effects.length) {
       const effects = make("ul", "effects");
       for (const effect of item.effects) effects.append(make("li", null, effect));
@@ -360,13 +330,124 @@ function itemRow(item) {
     }
   }
 
-  const total = make("td", "num total");
-  total.append(make("span", "count", rowTotal(item).toLocaleString()));
+  const details = make("button", "item-details-button", "Details");
+  details.type = "button";
+  details.setAttribute("aria-label", `View details for ${item.name}`);
+  details.addEventListener("click", () => showItemDetails(item, category));
+  title.append(details);
 
-  tr.append(nameCell, make("td", "type", TYPE_LABELS[item.itemType] ?? item.itemType), total);
-  for (const c of visibleCharacters()) tr.append(countCell(item.holdings[c.name]));
+  const total = make("td", "num total");
+  total.append(make("span", "count", row.total.toLocaleString()));
+
+  tr.append(selectionCell, nameCell, make("td", "type", categoryLabels.get(item.itemType) ?? item.itemType), total);
+  characters.forEach((name, index) => tr.append(countCell(row.counts[index], item.holdings[name], location)));
   return tr;
 }
+
+const itemDetailDialog = document.getElementById("item-details");
+const itemDetailTitle = document.getElementById("item-detail-title");
+const itemDetailMeta = document.getElementById("item-detail-meta");
+const itemDetailEffects = document.getElementById("item-detail-effects");
+const itemDetailWiki = document.getElementById("item-detail-wiki");
+const itemDetailFigure = document.getElementById("item-detail-figure");
+const itemDetailImage = document.getElementById("item-detail-image");
+const itemDetailHoldings = document.getElementById("item-detail-holdings");
+const itemImageChoose = document.getElementById("item-image-choose");
+const itemImageRemove = document.getElementById("item-image-remove");
+const itemDetailStatus = document.getElementById("item-detail-status");
+let detailItem = null;
+let changingImage = false;
+
+function openItemWiki(item) {
+  return invoke("open_wiki_page", { page: item.wikiPage });
+}
+
+function itemImageKey(item) {
+  return { itemType: item.itemType, name: item.name };
+}
+
+function showItemImage(image) {
+  itemDetailFigure.hidden = !image;
+  itemImageRemove.hidden = !image;
+  itemImageChoose.textContent = image ? "Replace image" : "Choose item image";
+  if (image) {
+    itemDetailImage.alt = `Selected image for ${detailItem.name}`;
+    itemDetailImage.src = image;
+  } else {
+    itemDetailImage.removeAttribute("src");
+    itemDetailImage.alt = "";
+  }
+}
+
+async function showItemDetails(item, category) {
+  if (itemDetailDialog.open || changingImage) return;
+  detailItem = item;
+  itemDetailTitle.textContent = item.name;
+  itemDetailMeta.textContent = [
+    category,
+    item.stars ? `${item.stars}★` : null,
+    item.itemLevel != null ? `Lv ${item.itemLevel}` : null,
+  ].filter(Boolean).join(" · ");
+  itemDetailEffects.replaceChildren(...item.effects.map(effect => make("li", null, effect)));
+  itemDetailEffects.hidden = item.effects.length === 0;
+  itemDetailWiki.hidden = item.wikiPage == null;
+  itemDetailHoldings.replaceChildren(...state.data.characters.map(({ name }) => {
+    const row = make("tr");
+    const character = make("th", null, name);
+    character.scope = "row";
+    const holding = item.holdings[name];
+    row.append(character, make("td", "num", (holding?.inventory ?? 0).toLocaleString()),
+      make("td", "num", (holding?.stash ?? 0).toLocaleString()));
+    return row;
+  }));
+  itemDetailStatus.textContent = "";
+  showItemImage(null);
+  itemImageChoose.disabled = true;
+  itemDetailDialog.showModal();
+  const isCurrent = () => itemDetailDialog.open && detailItem === item;
+  try {
+    const image = await invoke("item_image", itemImageKey(item));
+    if (isCurrent() && !changingImage) showItemImage(image);
+  } catch (err) {
+    if (isCurrent()) itemDetailStatus.textContent = String(err);
+  } finally {
+    if (isCurrent() && !changingImage) itemImageChoose.disabled = false;
+  }
+}
+
+async function changeItemImage(remove) {
+  const item = detailItem;
+  if (!item || changingImage) return;
+  changingImage = true;
+  itemImageChoose.disabled = itemImageRemove.disabled = true;
+  itemDetailStatus.textContent = "";
+  try {
+    const result = await invoke("change_item_image", { ...itemImageKey(item), remove });
+    if (itemDetailDialog.open && detailItem === item && result.status !== "cancelled") {
+      showItemImage(result.image ?? null);
+      itemDetailStatus.textContent = remove ? "Image removed." : "Image saved on this device.";
+    }
+  } catch (err) {
+    if (itemDetailDialog.open) itemDetailStatus.textContent = String(err);
+  } finally {
+    changingImage = false;
+    itemImageChoose.disabled = itemImageRemove.disabled = false;
+  }
+}
+
+itemDetailDialog.addEventListener("close", () => {
+  showItemImage(null);
+  detailItem = null;
+});
+itemImageChoose.addEventListener("click", () => changeItemImage(false));
+itemImageRemove.addEventListener("click", () => changeItemImage(true));
+itemDetailWiki.addEventListener("click", async () => {
+  try {
+    if (detailItem?.wikiPage != null) await openItemWiki(detailItem);
+  } catch (err) {
+    itemDetailStatus.textContent = String(err);
+  }
+});
 
 function syncCollapsed(section) {
   const category = section.dataset.category;
@@ -374,55 +455,74 @@ function syncCollapsed(section) {
   else collapsedCategories.add(category);
 }
 
-function groupItems(rows) {
-  const groups = new Map();
-  for (const item of rows) {
-    const category = categoryOf(item);
-    if (!groups.has(category)) groups.set(category, []);
-    groups.get(category).push(item);
-  }
-  return CATEGORY_ORDER.filter(category => groups.has(category)).map(category => [category, groups.get(category)]);
-}
-
-function renderTable() {
+async function renderTable() {
+  const snapshot = state.data;
+  if (!snapshot) return false;
   for (const section of el.sections.children) syncCollapsed(section);
   rememberView();
-  const characters = visibleCharacters();
-  const rows = visibleItems();
-  el.sections.replaceChildren();
-  for (const [category, items] of groupItems(rows)) {
-    const section = make("details", "inventory-category");
-    section.dataset.category = category;
-    section.open = !collapsedCategories.has(category);
-    const total = items.reduce((sum, item) => sum + rowTotal(item), 0);
-    const summary = make("summary", null, CATEGORY_LABELS[category]);
-    summary.append(make("span", "category-total", `${total.toLocaleString()} total`));
-    section.addEventListener("toggle", () => {
-      if (!section.isConnected) return;
-      syncCollapsed(section);
-      rememberView();
-    });
-    const wrap = make("div", "category-table");
-    const table = make("table");
-    table.setAttribute("aria-label", CATEGORY_LABELS[category]);
-    const headings = table.createTHead().insertRow();
-    headings.append(headerCell("Item"), headerCell("Type"), headerCell("Total", true),
-      ...characters.map(({ name }) => headerCell(name, true)));
-    const body = table.createTBody();
-    for (const item of items) body.append(itemRow(item));
-    wrap.append(table);
-    section.append(summary, wrap);
-    el.sections.append(section);
+  const request = ++viewRequest;
+  const query = inventoryQuery();
+  const isCurrent = () => request === viewRequest && state.data === snapshot;
+  projecting = true;
+  syncExportControls();
+  try {
+    const { characters, groups } = await invoke("view_inventory", { revision: snapshot.revision, query });
+    if (!isCurrent()) return false;
+    // A category can be opened or closed while this projection is running.
+    for (const section of el.sections.children) syncCollapsed(section);
+    currentExportItems = groups.flatMap(group => group.rows.map(row => row.index));
+    el.sections.replaceChildren();
+    for (const group of groups) {
+      const [category, label] = categoryDefinitions[group.category];
+      const section = make("details", "inventory-category");
+      section.dataset.category = category;
+      section.open = !collapsedCategories.has(category);
+      const summary = make("summary", null, label);
+      summary.append(make("span", "category-total", `${group.quantity.toLocaleString()} total`));
+      section.addEventListener("toggle", () => {
+        if (!section.isConnected) return;
+        syncCollapsed(section);
+        rememberView();
+      });
+      const wrap = make("div", "category-table");
+      const table = make("table");
+      table.setAttribute("aria-label", label);
+      const headings = table.createTHead().insertRow();
+      headings.append(headerCell("Select"), headerCell("Item"), headerCell("Type"), headerCell("Total", true),
+        ...characters.map(name => headerCell(name, true)));
+      const body = table.createTBody();
+      for (const row of group.rows) body.append(itemRow(snapshot.items[row.index], row, characters, label, query.location));
+      wrap.append(table);
+      section.append(summary, wrap);
+      el.sections.append(section);
+    }
+    const count = currentExportItems.length;
+    el.resultActions.hidden = count === 0 && selectedExportItems.size === 0;
+    el.itemCount.textContent = `${count.toLocaleString()} of ${snapshot.items.length.toLocaleString()} items`;
+    showMessage(count ? "" : "Nothing matches these filters.");
+    return true;
+  } catch (error) {
+    if (isCurrent()) {
+      currentExportItems = [];
+      el.sections.replaceChildren();
+      el.itemCount.textContent = "";
+      el.resultActions.hidden = true;
+      showMessage(String(error), true);
+    }
+    return false;
+  } finally {
+    if (isCurrent()) {
+      projecting = false;
+      syncExportControls();
+    }
   }
-  el.resultActions.hidden = rows.length === 0;
-  el.itemCount.textContent = `${rows.length.toLocaleString()} of ${state.data.items.length.toLocaleString()} items`;
-  showMessage(rows.length ? "" : "Nothing matches these filters.");
 }
 
-function render() {
+async function render() {
   renderWarnings(state.data.warnings);
   renderCharacters();
   if (state.data.characters.length === 0) {
+    currentExportItems = [];
     el.sections.replaceChildren();
     el.itemCount.textContent = "";
     el.resultActions.hidden = true;
@@ -431,7 +531,7 @@ function render() {
     );
     return;
   }
-  renderTable();
+  await renderTable();
 }
 
 // ---------------------------------------------------------------- wiring
@@ -471,31 +571,38 @@ function showCategories(only) {
   if (state.data?.characters.length) renderTable();
 }
 
-const allCategories = make("button", "btn", "Show all");
-allCategories.type = "button";
-allCategories.addEventListener("click", () => showCategories());
-el.categories.append(allCategories);
+function populateCategories(definitions) {
+  categoryDefinitions = definitions;
+  categoryLabels = new Map(definitions);
+  if (categoryLabels.has(savedView.type)) {
+    for (const [category] of definitions) if (category !== savedView.type) hiddenCategories.add(category);
+  }
+  const allCategories = make("button", "btn", "Show all");
+  allCategories.type = "button";
+  allCategories.addEventListener("click", () => showCategories());
+  el.categories.append(allCategories);
 
-for (const category of CATEGORY_ORDER) {
-  const choice = make("div", "category-choice");
-  const label = make("label", "check");
-  const input = make("input");
-  input.type = "checkbox";
-  input.checked = !hiddenCategories.has(category);
-  categoryInputs.set(category, input);
-  input.addEventListener("change", () => {
-    if (input.checked) hiddenCategories.delete(category);
-    else hiddenCategories.add(category);
-    rememberView();
-    if (state.data?.characters.length) renderTable();
-  });
-  const only = make("button", "btn", "Only");
-  only.type = "button";
-  only.setAttribute("aria-label", `Show only ${CATEGORY_LABELS[category]}`);
-  only.addEventListener("click", () => showCategories(category));
-  label.append(input, make("span", null, CATEGORY_LABELS[category]));
-  choice.append(label, only);
-  el.categories.append(choice);
+  for (const [category, title] of definitions) {
+    const choice = make("div", "category-choice");
+    const label = make("label", "check");
+    const input = make("input");
+    input.type = "checkbox";
+    input.checked = !hiddenCategories.has(category);
+    categoryInputs.set(category, input);
+    input.addEventListener("change", () => {
+      if (input.checked) hiddenCategories.delete(category);
+      else hiddenCategories.add(category);
+      rememberView();
+      if (state.data?.characters.length) renderTable();
+    });
+    const only = make("button", "btn", "Only");
+    only.type = "button";
+    only.setAttribute("aria-label", `Show only ${title}`);
+    only.addEventListener("click", () => showCategories(category));
+    label.append(input, make("span", null, title));
+    choice.append(label, only);
+    el.categories.append(choice);
+  }
 }
 
 for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
@@ -508,70 +615,62 @@ for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
   });
 }
 
-function exportRows() {
-  const characters = visibleCharacters();
-  return groupItems(visibleItems()).flatMap(([category, items]) => items.map(item => ({
-    name: item.name,
-    category: CATEGORY_LABELS[category],
-    type: TYPE_LABELS[item.itemType] ?? item.itemType,
-    legendary: item.legendary,
-    stars: item.stars,
-    itemLevel: item.itemLevel,
-    effects: item.effects,
-    total: rowTotal(item),
-    holdings: characters.map(({ name }) => {
-      const holding = item.holdings[name];
-      return {
-        character: name,
-        quantity: countIn(holding),
-        ...(state.location !== "stash" && { inventory: holding?.inventory ?? 0 }),
-        ...(state.location !== "inventory" && { stash: holding?.stash ?? 0 }),
-      };
-    }),
-  })));
+function syncExportControls() {
+  const checked = currentExportItems.reduce((sum, index) => sum + Number(selectedExportItems.has(index)), 0);
+  const count = el.exportScope.value === "selected" ? checked : currentExportItems.length;
+  const hiddenSelection = selectedExportItems.size - checked;
+  const noun = count === 1 ? "row" : "rows";
+  el.exportCount.textContent = `${count.toLocaleString()} ${noun}${hiddenSelection ? ` · ${hiddenSelection} selected outside filters` : ""}`;
+  el.selectFiltered.disabled = state.loading || projecting || currentExportItems.length === 0;
+  el.clearExportSelection.disabled = selectedExportItems.size === 0;
+  for (const button of exportButtons) button.disabled = state.loading || exporting || projecting || count === 0;
 }
 
-function csvCell(value) {
-  if (value == null) return "";
-  if (typeof value !== "string") return String(value);
-  // Spreadsheet apps interpret formula-like text even in quoted CSV cells.
-  const text = /^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
-  return '"' + text.replaceAll('"', '""') + '"';
-}
+el.exportScope.addEventListener("change", syncExportControls);
+el.selectFiltered.addEventListener("click", async () => {
+  clearTimeout(searchTimer);
+  if (!await renderTable()) return;
+  for (const index of currentExportItems) selectedExportItems.add(index);
+  for (const input of el.sections.querySelectorAll(".export-row-select")) input.checked = true;
+  el.exportScope.value = "selected";
+  syncExportControls();
+});
+el.clearExportSelection.addEventListener("click", () => {
+  selectedExportItems.clear();
+  for (const input of el.sections.querySelectorAll(".export-row-select")) input.checked = false;
+  el.exportScope.value = "filtered";
+  syncExportControls();
+});
 
-function exportCsv(rows) {
-  const locations = state.location === "both" ? ["inventory", "stash"] : [state.location];
-  const headings = visibleCharacters().flatMap(({ name }) =>
-    locations.map(location => `${name} (${location})`),
-  );
-  const lines = [["Item", "Category", "Type", "Legendary", "Stars", "Item level", "Effects", "Total", ...headings]];
-  for (const row of rows) {
-    lines.push([row.name, row.category, row.type, row.legendary, row.stars, row.itemLevel, row.effects.join("\n"), row.total,
-      ...row.holdings.flatMap(holding => locations.map(location => holding[location]))]);
-  }
-  return lines.map(line => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
-}
-
-const exportButtons = ["csv", "json"].map(format => document.getElementById(`export-${format}`));
-for (const [index, format] of ["csv", "json"].entries()) {
+const exportFormats = ["csv", "json", "txt"];
+const exportButtons = exportFormats.map(format => document.getElementById(`export-${format}`));
+let exporting = false;
+exportFormats.forEach((format, index) => {
   exportButtons[index].addEventListener("click", async () => {
-    if (!state.data || exportButtons.some(button => button.disabled)) return;
-    const rows = exportRows();
-    if (!rows.length) return;
-    for (const button of exportButtons) button.disabled = true;
+    const snapshot = state.data;
+    if (!snapshot || state.loading || exporting || projecting) return;
+    exporting = true;
+    syncExportControls();
     el.exportStatus.textContent = "";
     try {
-      const content = format === "csv" ? exportCsv(rows)
-        : JSON.stringify({ location: state.location, items: rows }, null, 2) + "\n";
-      const saved = await invoke("save_export", { format, content });
-      if (saved) el.exportStatus.textContent = `Exported ${rows.length.toLocaleString()} rows to ${format.toUpperCase()}.`;
+      const saved = await invoke("save_export", {
+        revision: snapshot.revision,
+        query: inventoryQuery(),
+        selection: el.exportScope.value === "selected" ? [...selectedExportItems] : null,
+        format,
+      });
+      if (saved) {
+        const noun = saved.rows === 1 ? "row" : "rows";
+        el.exportStatus.textContent = `Exported ${saved.rows.toLocaleString()} ${noun} to ${saved.path}`;
+      }
     } catch (error) {
       el.exportStatus.textContent = `Export failed: ${error}`;
     } finally {
-      for (const button of exportButtons) button.disabled = false;
+      exporting = false;
+      syncExportControls();
     }
   });
-}
+});
 
 el.characterFilter.addEventListener("change", () => {
   selectedCharacter = el.characterFilter.value;
@@ -621,10 +720,20 @@ el.choose.addEventListener("click", chooseFolder);
 const importStatus = document.getElementById("import-status");
 const animateBrahmin = document.getElementById("animate-brahmin");
 const headerBrahmin = document.getElementById("header-brahmin");
+const importBrahmin = document.getElementById("import-brahmin");
+
+function addBrahmin(container, pose) {
+  const art = document.getElementById(`brahmin-${pose}`);
+  container.replaceChildren(art.content.cloneNode(true));
+}
+
+for (const container of document.querySelectorAll("[data-brahmin]")) {
+  addBrahmin(container, container.dataset.brahmin);
+}
 
 function updateBrahminMotion() {
-  headerBrahmin.classList.toggle("animate", animateBrahmin.checked);
-  headerBrahmin.classList.toggle("paused", document.hidden || !document.hasFocus());
+  document.body.classList.toggle("brahmin-animated", animateBrahmin.checked);
+  document.body.classList.toggle("brahmin-paused", document.hidden || !document.hasFocus());
 }
 
 animateBrahmin.checked = savedView.animate !== false;
@@ -643,7 +752,12 @@ const sourcePath = document.getElementById("source-path");
 let manualSource = false;
 let choosingSource = false;
 
-function showSource(path, checked = false, used = false) {
+function showSource(path, checked = false, used = false, preview = null) {
+  const labels = { new: "New dump", current: "Current dump", old: "Older dump", different: "Different dump" };
+  if (preview) {
+    sourcePath.textContent = `Source · Auto-detected: ${preview.character} (Lv ${preview.level}) · ${labels[preview.status]} · ${preview.path}`;
+    return;
+  }
   if (manualSource && path) sourcePath.textContent = `Source · Manual: ${path}`;
   else if (path) sourcePath.textContent = `Source · ${used ? "Auto-detected" : "Steam candidate"}: ${path}`;
   else sourcePath.textContent = checked ? "Source · No Steam dump found. Choose source file to set the path."
@@ -652,24 +766,39 @@ function showSource(path, checked = false, used = false) {
 let importing = false;
 let noticeTimer;
 
-function importNotice(message) {
+function importNotice(message, working = false) {
   clearTimeout(noticeTimer);
+  const saved = message?.startsWith("Saved ");
   importStatus.textContent = message ?? "";
-  if (message?.startsWith("Saved ")) {
-    noticeTimer = setTimeout(() => { importStatus.textContent = ""; }, 5000);
+  importBrahmin.hidden = !working && !saved;
+  if (!importBrahmin.hidden) {
+    const pose = working ? "walk" : "rest";
+    importBrahmin.classList.toggle("brahmin-working", working);
+    importBrahmin.classList.toggle("brahmin-rest", !working);
+    importBrahmin.classList.toggle("brahmin-cheer", saved);
+    addBrahmin(importBrahmin, pose);
   }
+  if (saved) noticeTimer = setTimeout(() => importNotice(""), 5000);
 }
 
 async function setSource(clear) {
-  if (choosingSource || importing) return;
+  if (choosingSource || importing || managingSnapshots) return;
   choosingSource = true;
   for (const button of [pickSource, autoSource, el.refresh]) button.disabled = true;
   try {
     const path = await invoke("pick_source", { clear });
     if (clear || path) {
       manualSource = !clear;
-      showSource(path, true);
-      importNotice(path ? "Press Refresh to import." : "");
+      if (clear) {
+        showSource(null);
+        importNotice("Checking Steam for an inventory dump…", true);
+        const preview = await invoke("preview_source");
+        showSource(preview?.path, true, false, preview);
+        importNotice(preview ? "Press Refresh to import." : "");
+      } else {
+        showSource(path, true);
+        importNotice("Press Refresh to import.");
+      }
     }
   } catch (err) {
     importNotice(String(err));
@@ -681,16 +810,17 @@ async function setSource(clear) {
 }
 
 async function refresh() {
-  if (!state.folder || importing || choosingSource || state.loading) return;
+  if (!state.folder || importing || choosingSource || state.loading || managingSnapshots) return;
   importing = true;
   headerBrahmin.classList.add("walking");
   for (const button of [el.refresh, el.choose, pickSource, autoSource]) button.disabled = true;
-  importNotice("Checking for an inventory dump…");
+  importNotice("Checking for an inventory dump…", true);
   try {
     let result = await invoke("refresh_inventory", { confirmation: null, cancel: false });
     showSource(result.source, true, true);
     if (result.status === "confirm") {
       headerBrahmin.classList.remove("walking");
+      importBrahmin.hidden = true;
       document.getElementById("confirm-import-message").textContent = result.message;
       confirmImport.returnValue = "cancel";
       confirmImport.showModal();
@@ -718,6 +848,118 @@ el.refresh.addEventListener("click", refresh);
 pickSource.addEventListener("click", () => setSource(false));
 autoSource.addEventListener("click", () => setSource(true));
 
+const snapshotStatus = document.getElementById("snapshot-status");
+const removeDialog = document.getElementById("remove-snapshot");
+let managingSnapshots = false;
+
+async function manageSnapshots(action) {
+  if (managingSnapshots || importing || choosingSource || state.loading) return;
+  managingSnapshots = true;
+  snapshotStatus.textContent = "";
+  try {
+    await action();
+  } catch (err) {
+    snapshotStatus.textContent = String(err);
+  } finally {
+    managingSnapshots = false;
+  }
+}
+
+function removeSnapshot(character) {
+  return manageSnapshots(async () => {
+    document.getElementById("remove-snapshot-message").textContent =
+      `Remove the imported snapshot for ${character.name}? Any manually copied dump remains available.`;
+    removeDialog.returnValue = "cancel";
+    removeDialog.showModal();
+    await new Promise(resolve => removeDialog.addEventListener("close", resolve, { once: true }));
+    if (removeDialog.returnValue !== "remove") return;
+    await invoke("remove_snapshot", { recordId: character.recordId, updatedUnixMs: character.updatedUnixMs });
+    await load();
+    snapshotStatus.textContent = `Removed ${character.name}’s imported snapshot.`;
+  });
+}
+
+document.getElementById("backup-snapshots").addEventListener("click", () => manageSnapshots(async () => {
+  const count = await invoke("backup_snapshots");
+  if (count != null) snapshotStatus.textContent = `Backed up ${count} snapshot${count === 1 ? "" : "s"}.`;
+}));
+
+document.getElementById("restore-snapshots").addEventListener("click", () => manageSnapshots(async () => {
+  const folder = await invoke("restore_snapshots");
+  if (folder) {
+    state.folder = folder;
+    showFolder();
+    await load();
+    snapshotStatus.textContent = "Restored and opened the snapshots folder.";
+  }
+}));
+
+const diagnosticsDialog = document.getElementById("diagnostics");
+const diagnosticText = document.getElementById("diagnostic-text");
+const aboutBuildInfo = document.getElementById("about-build-info");
+const diagnosticStatus = document.getElementById("diagnostic-status");
+const verboseImport = document.getElementById("verbose-import");
+
+async function updateDiagnostics(verbose = null) {
+  const details = await invoke("diagnostics", { verbose });
+  verboseImport.checked = details.verboseImport;
+  diagnosticText.value = details.log;
+  aboutBuildInfo.textContent = details.buildInfo;
+}
+
+document.getElementById("open-about").addEventListener("click", async () => {
+  diagnosticStatus.textContent = "";
+  diagnosticText.value = "";
+  aboutBuildInfo.textContent = "";
+  diagnosticsDialog.showModal();
+  try {
+    await updateDiagnostics();
+  } catch (err) {
+    diagnosticStatus.textContent = String(err);
+  }
+});
+
+verboseImport.addEventListener("change", async () => {
+  verboseImport.disabled = true;
+  try {
+    await updateDiagnostics(verboseImport.checked);
+    diagnosticStatus.textContent = "Diagnostic preference saved.";
+  } catch (err) {
+    verboseImport.checked = !verboseImport.checked;
+    diagnosticStatus.textContent = String(err);
+  } finally {
+    verboseImport.disabled = false;
+  }
+});
+
+async function copyDiagnosticText(read) {
+  try {
+    diagnosticText.value = await read();
+  } catch (err) {
+    diagnosticStatus.textContent = String(err);
+    return;
+  }
+  if (!diagnosticText.value) {
+    diagnosticStatus.textContent = "No report available.";
+    return;
+  }
+  try {
+    diagnosticText.focus();
+    diagnosticText.select();
+    if (!document.execCommand("copy")) await navigator.clipboard.writeText(diagnosticText.value);
+    diagnosticStatus.textContent = "Copied to clipboard.";
+  } catch {
+    diagnosticStatus.textContent = "Copy was unavailable. You can copy the selected text manually.";
+  }
+}
+
+document.getElementById("copy-build-info").addEventListener("click", () =>
+  copyDiagnosticText(() => aboutBuildInfo.textContent));
+document.getElementById("copy-diagnostics").addEventListener("click", () =>
+  copyDiagnosticText(async () => (await invoke("diagnostics", { verbose: null })).log));
+document.getElementById("copy-system-info").addEventListener("click", () =>
+  copyDiagnosticText(() => invoke("system_info")));
+
 function showHelp() {
   if (!el.help.open) el.help.showModal();
 }
@@ -729,6 +971,7 @@ el.help.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (diagnosticsDialog.open || removeDialog.open || itemDetailDialog.open) return;
   if (event.key === "F1") {
     event.preventDefault();
     showHelp();
@@ -754,11 +997,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("contextmenu", (event) => {
-  if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+  if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
 });
 
 (async function start() {
   try {
+    populateCategories(await invoke("inventory_categories"));
     state.folder = await invoke("current_folder");
   } catch (err) {
     showMessage(String(err), true);

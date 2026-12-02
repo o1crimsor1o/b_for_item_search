@@ -5,7 +5,7 @@
 
 pkgname=b-for-item-search-git
 _repo=b_for_item_search
-pkgver=0.10.1.r0.g0000000
+pkgver=0.11.0.r0.g0000000
 pkgrel=1
 pkgdesc='B for Item Search: compare Fallout 76 inventories across characters from Invent-O-Matic dumps'
 arch=('x86_64')
@@ -33,16 +33,16 @@ prepare() {
 
 build() {
   cd "$_repo"
-  make CARGO_ARGS=--frozen
+  make TAURI_CLI=/usr/bin/cargo-tauri CARGO_ARGS=--frozen linux
 }
 
 check() {
   cd "$_repo/src-tauri"
-  cargo test --frozen
+  cargo test --frozen --features tui
 }
 
 package() {
   cd "$_repo"
-  make install DESTDIR="$pkgdir" PREFIX=/usr
+  make install install-tui DESTDIR="$pkgdir" PREFIX=/usr
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

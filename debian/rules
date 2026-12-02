@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@ --buildsystem=makefile
+
+override_dh_auto_build:
+	$(MAKE) linux CARGO_ARGS=--frozen
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cd src-tauri && cargo test --frozen --features tui
+endif
+
+override_dh_auto_install:
+	$(MAKE) install install-tui DESTDIR="$(CURDIR)/debian/b-for-item-search" PREFIX=/usr

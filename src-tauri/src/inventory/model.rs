@@ -111,6 +111,7 @@ pub struct Comparison {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterSummary {
+    pub record_id: Option<String>,
     pub name: String,
     pub level: Option<u64>,
     pub file: String,

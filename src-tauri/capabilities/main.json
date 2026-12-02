@@ -7,6 +7,16 @@
     "allow-current-folder",
     "allow-pick-folder",
     "allow-load-inventory", "allow-pick-source", "allow-refresh-inventory", "allow-open-wiki-page",
-    "allow-save-export", "allow-current-source"
+    "allow-save-export", "allow-current-source",
+    "allow-remove-snapshot",
+    "allow-backup-snapshots",
+    "allow-restore-snapshots",
+    "allow-diagnostics",
+    "allow-system-info",
+    "allow-preview-source",
+    "allow-item-image",
+    "allow-inventory-categories",
+    "allow-view-inventory",
+    "allow-change-item-image"
   ]
 }

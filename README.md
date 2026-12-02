@@ -1,201 +1,214 @@
-<p align="center"><img src="ui/brand/emblem.png" alt="B for Item Search emblem: two brahmin heads in a pink ring on berry" width="96"></p>
+<p align="center">
+  <img src="ui/brand/emblem.png" width="96" alt="Two brahmin heads in a pink ring">
+</p>
 
 <h1 align="center">B for Item Search</h1>
 
-<p align="center">
-  <b>Import, search, and compare your Fallout 76 characters’ inventories and stashes.</b><br>
-  This desktop companion reads <a href="https://github.com/MsZelia/Invent-O-Matic-Stash">Invent-O-Matic-Stash</a>
-  exports on Windows and Linux. Generate the dump in game, then press Refresh to save the current snapshot and compare it with your other characters.
-</p>
+<p align="center"><strong>Find what each of your Fallout 76 characters is carrying.</strong><br>
+Compare inventory and stash side by side in a desktop window or a terminal.</p>
 
 <p align="center">
+  <a href="#quick-start">Quick start</a> ·
   <a href="#install">Install</a> ·
-  <a href="#using-it">Using it</a> ·
-  <a href="#security">Security</a> ·
-  <a href="#building-from-source">Building</a>
+  <a href="#using-the-app">Controls</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-## What it does
+> [!NOTE]
+> The working tree reports version **0.11.0**. Builds are local.
+> See the [verification matrix](plan.md#build-and-verification-status) for what has run and what still needs a native test.
 
-| | |
+## Quick start
+
+1. In Fallout 76, open your stash box and run the [Invent-O-Matic-Stash extractor](https://github.com/MsZelia/Invent-O-Matic-Stash). It writes JSON into `itemsmod.ini`.
+2. Open **B for Item Search**. Choose a folder for saved snapshots. An empty folder works, and you can also open one containing previously copied `.ini` or `.json` dumps.
+3. Use **Auto-detect** to preview the Steam dump, or **Choose source file** to select it by hand. The preview shows the character, level, and freshness against the saved snapshot.
+4. Press **Refresh** to import. Repeat after extracting another character, then compare their holdings in **Inventory**.
+
+**New** means the character is unsaved or the dump is newer. **Current** means the contents match the saved snapshot. **Older** means changed contents with an earlier timestamp. **Different** means changed contents with equal or unavailable timestamps.
+
+<p align="center"><img src="ui/brand/resting-brahmin.svg" width="100" alt=""></p>
+
+## Using the app
+
+| To… | Do this |
 |---|---|
-| **Grouped inventory** | Expand category sections, see subtotals, and sort by name or quantity. |
-| **Inventory, stash or both** | Switch between them, and every count and total updates. In Both mode, a cell shows the inventory/stash split when an item is in both places. |
-| **Find things fast** | Search item names *and* legendary effects (`explosive`, `ammo capacity`). Filter by character and category, show only items held by 2+ characters, or show only legendaries. |
-| **Legendaries kept apart** | Different rolls of the same weapon get their own rows, with stars, level and every effect listed. 4-star legendary mods show their stars too. |
-| **Refresh-triggered imports** | Locate the Steam dump automatically or choose an export manually. Each character keeps one current imported snapshot. |
-| **Fallout Wiki references** | Open verified item pages in your browser. The app selects links from a bundled catalog. |
-| **Character snapshots** | See whether each snapshot was imported or read from a saved file, along with its update time. |
-| **Tells you what it skipped** | Broken, oversized or unrecognised files are listed in a warning instead of being silently ignored. |
+| Find a specific roll | Search item names and legendary effects. Try `3 star explosive` or `stars:3`. Different rolls stay on separate rows. |
+| Compare holdings | Switch among **Both**, **Inventory**, and **Stash**. Use **Held by 2+ characters** to see shared items or filter to one character. |
+| Narrow the list | Use **Categories** to show or hide groups. Collapse groups independently of your filters. |
+| Export results | Choose **Filtered results** or tick item rows and choose **Selected rows**. Save as CSV, JSON, or TXT. |
+| Open a reference | Select an item name marked **Wiki ↗** to open its verified Fallout Wiki page in your browser. |
+| Inspect an item | On desktop, **Details** shows the roll, holdings, and an optional local item image. In the terminal, press <kbd>i</kbd> for details. |
+| Manage saved copies | In **Characters**, check timestamps, remove an imported snapshot with confirmation, or back up and restore imported snapshots. |
 
-The roadmap covers item images and character data management.
+### Desktop and terminal shortcuts
+
+| Action | Desktop | Terminal |
+|---|---|---|
+| Help | <kbd>F1</kbd> | <kbd>F1</kbd> or <kbd>?</kbd> |
+| Choose snapshots folder | <kbd>Ctrl+O</kbd> or **Choose folder** | <kbd>o</kbd> |
+| Pick source / Steam preview | **Choose source file** / **Auto-detect** | <kbd>p</kbd> / <kbd>a</kbd> |
+| Import | <kbd>F5</kbd> | <kbd>F5</kbd> or <kbd>r</kbd> |
+| Search | <kbd>/</kbd> or <kbd>Ctrl+F</kbd> | <kbd>/</kbd> or <kbd>Ctrl+F</kbd> |
+| Switch views | **Inventory** / **Characters** tabs | <kbd>Tab</kbd> |
+| About | **About** | <kbd>F2</kbd> |
+
+The terminal uses typed paths. Press <kbd>←</kbd> or <kbd>→</kbd> to move through character columns and <kbd>i</kbd> for an item's full holdings.
+
+> [!TIP]
+> Both clients share the same folder, source, and snapshots. Close the open client before switching. A shared lock allows one interactive instance per user profile.
+
+### Export inventory
+
+**Filtered results** exports every row matching the current filters, including collapsed categories. The desktop and terminal produce the same file contents for the same inventory, filters, and selection.
+Tick the **Select** boxes for a subset, or use **Select filtered** to select every matching row.
+**Selected rows** exports the checked rows that still match the filters. **Clear selection** returns to
+filtered export. Reopening the saved inventory clears the selection.
+
+All formats include item names, categories, legendary details, totals, and holdings for the selected
+characters and inventory/stash view. **CSV** is for spreadsheets, **JSON** is structured data, and
+**TXT** groups a plain-text list by category. Choose the file in the desktop save dialog. The app shows
+the saved path afterward.
+
+In the terminal, press <kbd>Space</kbd> to tick a row, <kbd>A</kbd> to select filtered rows, <kbd>x</kbd>
+to clear, and <kbd>z</kbd> to switch scope. Use <kbd>e</kbd>, <kbd>E</kbd>, or <kbd>T</kbd> for CSV, JSON,
+or TXT, then enter a new file path.
+
+### Item images
+
+Open **Details → Choose item image** to attach a local Fallout item image as PNG or JPEG. The desktop stores a thumbnail in your app profile and shares it across rolls of the same item. Replace or remove the thumbnail from the same panel. Wiki links always open Fallout item pages.
+
+### Snapshots, diagnostics, and motion
+
+Each dump is a complete snapshot. Refresh skips unchanged data and replaces the saved snapshot after a valid update. When a replacement needs confirmation, choose **Overwrite** to use the incoming snapshot or **Cancel** to keep the saved one.
+
+Imported snapshots take precedence over manually copied dumps for the same character. Among manually copied dumps, the newest file wins. Removing an imported copy can reveal an older manually copied dump.
+
+**Back up snapshots** writes the imported copies in the current scan to a new `.bfisbackup` file, up to 128 MiB. **Restore backup** opens a new folder under the location you choose and preserves record IDs and import times. Back up manually copied dumps by copying their files.
+
+**About** shows the version, repository, build revision and target, compiler, libraries, webview runtime, and main-process resident memory. Copy build info, the diagnostic log, or system info. System info may include the detected game install path. The terminal can print the equivalent reports with `--about`, `--diagnostics`, and `--system-info`.
+
+The desktop brahmin walk in the header and About, rest in empty views, and react during Refresh. **F1 → Animate brahmin** controls all poses. Motion also respects the operating system's reduced-motion setting and pauses when the app loses focus.
 
 ## Install
 
-There are no prebuilt downloads: build it from this repo. You need Rust and the Tauri CLI
-(`cargo install tauri-cli --version "~2.13" --locked`). See [Building from source](#building-from-source) for details.
+| Platform | Route |
+|---|---|
+| Arch Linux / CachyOS | [Build the pacman package](#arch-linux) |
+| Debian | [Build from the Debian recipe](#debian-and-fedora) |
+| Fedora | [Build from the RPM spec](#debian-and-fedora) |
+| Other Linux | [Build and install from the checkout](#manual-linux-install) |
+| Windows x64 | [Use the GUI or TUI setup executable](#windows) |
 
 ### Arch Linux
 
-A PKGBUILD in `packaging/arch/` builds the latest `main` and installs it as a pacman package called
-`b-for-item-search-git`. The repo is private, so makepkg clones it over SSH and needs your GitHub SSH key loaded.
+Install `base-devel` and load a GitHub SSH key with access to the private repository. From the repo root:
 
 ```bash
 cd packaging/arch
-makepkg -si           # also installs build deps (cargo, cargo-tauri) and runtime deps (webkit2gtk-4.1 …)
+makepkg -si
 ```
 
-Run `makepkg -si` again to update. `sudo pacman -R b-for-item-search-git` removes it.
+The recipe builds `main` with `/usr/bin/cargo-tauri` and installs both clients as `b-for-item-search-git`. Repeat the command to update. Remove it with `sudo pacman -R b-for-item-search-git`.
 
-### Other Linux
+### Debian and Fedora
 
-You also need WebKitGTK 4.1, XDG Desktop Portal, and a file chooser backend for your desktop, such as the KDE or GTK portal backend. Build as your normal user, then install:
+The recipes use a native x86-64 build environment and package both clients, the launcher, icons, and man page. The recipes have had static checks and still need native package builds.
+
+<details>
+<summary>Packaging dependencies and commands</summary>
+
+Install the pinned Rust toolchain and Tauri CLI 2.13 using the [source build setup](#build-from-source). Fetch the locked Cargo dependencies first:
 
 ```bash
-make                  # build
-sudo make install     # /usr/local/bin/b-for-item-search, man page, menu entry and icons
+(cd src-tauri && cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')")
+```
+
+**Debian** uses [`debian/`](debian/). Install `build-essential`, `debhelper`, `pkgconf`, `libgtk-3-dev`, `librsvg2-dev`, `libwayland-dev`, and `libwebkit2gtk-4.1-dev`. From the repo root, run:
+
+```bash
+dpkg-buildpackage -b -us -uc
+```
+
+The packages appear in the parent directory.
+
+**Fedora** uses the [RPM spec](packaging/rpm/b-for-item-search.spec). Install `rpm-build` and the spec's `BuildRequires`, then run from the committed checkout to package:
+
+```bash
+version=$(sed -n 's/^Version:[[:space:]]*//p' packaging/rpm/b-for-item-search.spec)
+rpm_tree=$(mktemp -d)
+mkdir -p "$rpm_tree/SOURCES"
+git archive --format=tar.gz --prefix="b-for-item-search-$version/" \
+  -o "$rpm_tree/SOURCES/b-for-item-search-$version.tar.gz" HEAD
+rpmbuild --define "_topdir $rpm_tree" -bb packaging/rpm/b-for-item-search.spec
+```
+
+The RPM appears under `$rpm_tree/RPMS/x86_64/`.
+
+</details>
+
+### Manual Linux install
+
+Prepare the [source build prerequisites](#build-from-source), then build as your normal user:
+
+```bash
+make linux
+sudo make install install-tui
 man b-for-item-search
 ```
 
-Either way, **B for Item Search** appears in your app menu with the brahmin badge icon. The menu entry also
-supplies the window's icon on Wayland, where KDE otherwise shows a generic "W".
+The commands are `b-for-item-search-gui` and `b-for-item-search-tui`. For a user-local install, run `make install install-tui PREFIX="$HOME/.local"`. Use the same prefix with `make uninstall uninstall-tui` when removing it.
 
-`PREFIX` changes where it goes, for example `make install PREFIX=$HOME/.local` (no sudo needed). `sudo make uninstall`
-removes it again. `sudo make install` won't build anything: if the build is out of date, it tells you to run `make`
-first, so cargo never runs as root.
-
-If you installed an earlier release with `make install`, run `make uninstall` from that release using the
-same prefix and permissions you used to install it. Then install the renamed build.
+If you installed the old unsuffixed `b-for-item-search` using `make install`, uninstall it using that release's Makefile and the same prefix before installing these clients.
 
 ### Windows
 
-Windows 10 or 11 (the WebView2 runtime it needs is already part of Windows). From Linux, run `make win`
-([setup below](#building-the-windows-installer-on-linux)) and copy the setup `.exe` it prints to your Windows PC. Or
-build the installer on the Windows PC itself:
+From a Linux build host, run `make win` with the [Windows cross-build prerequisites](#windows-cross-build) installed. Both setup files are written to `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
 
-1. Install [Rust](https://rustup.rs) with the default MSVC toolchain (the installer offers the Visual Studio C++ Build
-   Tools if they're missing).
-2. Install the Tauri CLI: `cargo install tauri-cli --version "~2.13" --locked`
-3. In this repo's `src-tauri` folder, run `cargo tauri build`.
-4. Run the setup it creates: `target\release\bundle\nsis\*-setup.exe` (an `.msi` is under `bundle\msi\` too).
+- **GUI** uses WebView2 and appears in the Start menu as **B for Item Search**.
+- **TUI** has a separate per-user installer and appears as **B for Item Search (Terminal)**.
+- An older **B for Brahmin Item Search** installation has a separate entry. If removing it, keep its existing app data.
 
-The renamed Windows installer has a separate install entry. To avoid duplicate shortcuts, uninstall
-**B for Brahmin Item Search** before installing **B for Item Search** and leave any option to delete app data unchecked.
+The local installers are unsigned. On native Windows, use `cargo tauri build` from `src-tauri` for the GUI. Build the standalone terminal executable there with `cargo build --release --locked --no-default-features --features tui --bin b-for-item-search-tui`.
 
-Your own build isn't code-signed, so Windows SmartScreen may warn the first time. Choose **More info › Run anyway**.
+## Build from source
 
-### Building the Windows installer on Linux
-
-Tauri can cross-compile the setup `.exe` from Linux (NSIS installer only, no `.msi`). This has been tested on Arch.
-
-1. Use **rustup**, not the distro's `rust` package, and add the Windows target:
-   `rustup default stable && rustup target add x86_64-pc-windows-msvc`
-2. Install `cargo-xwin`, plus `clang`, `lld` and `llvm` (for `lld-link` and `llvm-rc`).
-3. Install **NSIS built for x86**. Tauri's installer is always 32-bit, so `makensis` needs the `x86-unicode` stubs and
-   plugins. On Arch, the AUR `nsis` package builds amd64 only by default. In its PKGBUILD, set `TARGET_ARCH=x86` and
-   `ZLIB_W32=/usr/i686-w64-mingw32/` (this needs `mingw-w64-gcc` and `mingw-w64-zlib`), then rebuild it with
-   `makepkg -sif`.
-4. Build with `make win`. It checks for everything above first, then runs
-   `cargo tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`.
-   On the first run, `cargo-xwin` downloads Microsoft's Windows SDK and C runtime, and accepts their license for you.
-   The setup ends up in `target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
-
-## Using it
-
-1. **Dump each character.** In game, open your stash box and run Invent-O-Matic's item extractor. It writes the
-   character's inventory and stash as JSON, into a file ending in `.ini`.
-2. **Choose a destination.** Use an empty folder or one containing your existing `.ini` and `.json` dumps.
-3. **Open the folder.** In Item Search, press **Choose folder** and pick that folder. It's remembered next time.
-4. **Refresh after a new dump.** Press **Refresh** to import your current dump. Use **Choose source file** to set the exact dump path, or **Auto-detect** to see the Steam candidate. The source line shows the path Refresh used, including when it falls back to another candidate.
-
-| Key | Does |
-|---|---|
-| <kbd>F1</kbd> | Help, the in-app version of the man page |
-| <kbd>F5</kbd> | Refresh: import the current dump and reload the folder |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Choose folder |
-| <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>F</kbd> | Jump to search |
-| <kbd>Esc</kbd> | Clear the search, or close help |
-
-> [!TIP]
-> Each character's dump only needs its own file name in the folder. When a character appears in more than one file,
-> a managed import takes precedence. Among older manually copied dumps, the most recently saved file wins.
-
-The Inventory tab remembers category visibility, collapsed sections, search, character filters, and sorting. The Characters tab shows each snapshot’s import or saved-file time.
-
-The two-headed brahmin in the header walks back and forth while you browse and takes quicker steps during Refresh. Open **F1 Help**
-and uncheck **Animate the header brahmin** to keep it still. The app also honors your system’s reduced-motion preference.
-
-### Search and export
-
-Type `3 star tacos` to find item names or legendary effects containing “tacos” with exactly three stars.
-Use `stars:3` on its own to find every three-star item. In **Categories**, check the sections you want,
-or use **Only** beside one category and **Show all** to restore them. Click a section heading to toggle it,
-or use **Collapse all** and **Expand all** in the results header.
-
-**Export CSV** and **Export JSON** save the current results, including items in collapsed sections.
-Category, character, search, and inventory/stash filters apply to the export. To use Google Sheets,
-open your sheet and choose **File → Import** to upload the CSV.
-
-## Security
-
-B for Item Search reads your saved dump folder and the selected or detected extractor output.
-
-- **Local files.** The saved-folder scan reads the 100 newest eligible `.json` and `.ini` files up to 32 MiB each. Refresh checks the separately selected or detected source, with a 20 MiB import limit. It saves a CRLF snapshot in the chosen folder and asks before conflicting or empty replacements. Exports use a separate native save dialog.
-- **The page can't choose paths.** The folder is picked in a native dialog handled by the Rust backend, so the window's
-  web page never passes a path. It can only ask for "the folder you chose".
-- **Deny by default.** The page may call only the app's explicitly permitted commands. It has no access to the filesystem,
-  shell, network, HTTP or dialog plugins. A strict Content Security Policy blocks remote content, inline scripts and
-  `eval`.
-- **Dump data is untrusted.** Item names and effects are always shown as plain text, never interpreted as HTML.
-- **Offline inventory.** The app imports, searches, and resolves item links locally. Opening a wiki link hands its verified Fallout Wiki URL to your browser.
-
-## Building from source
-
-Use rustup to select the Rust version pinned in `rust-toolchain.toml`, and install the Tauri CLI:
+Install Rust via [rustup](https://rustup.rs) so Cargo uses the version pinned in [`rust-toolchain.toml`](rust-toolchain.toml). For the GUI, install Tauri CLI:
 
 ```bash
 cargo install tauri-cli --version "~2.13" --locked
 ```
 
-On Linux, install the system dependencies described under [Other Linux](#other-linux).
-The frontend in `ui/` uses plain HTML, CSS, and JavaScript.
+The Linux GUI needs WebKitGTK 4.1 and the GTK development libraries. For native file dialogs, run a desktop session with XDG Desktop Portal and an appropriate file chooser backend. The terminal-only build can compile without GTK or a webview. On Arch, run `make linux TAURI_CLI=/usr/bin/cargo-tauri` to select the distribution CLI explicitly.
 
-| Command | Does |
+| Target | Output |
 |---|---|
-| `make` | Build the Linux binary (`src-tauri/target/release/b-for-item-search`) |
-| `sudo make install` / `sudo make uninstall` | Install or remove the binary, man page, menu entry and icons under `PREFIX` (default `/usr/local`) |
-| `make win` | Build the Windows setup `.exe` |
-| `make test` | Unit tests |
-| `make lint` | `cargo fmt --check` and clippy with warnings as errors |
-| `make clean` | Delete build output |
+| `make` | Both Linux executables and both Windows installers from a Linux build host |
+| `make linux` | Both Linux executables in `src-tauri/target/release/` |
+| `make linux-gui` / `make linux-tui` | One Linux executable |
+| `make win` | Both Windows NSIS installers |
+| `make win-gui` / `make win-tui` | One Windows NSIS installer |
+| `make lint test` | Formatting, Clippy, and shared backend and TUI tests |
 
-To run it while working on it, use `cd src-tauri && cargo tauri dev`. Use `cargo tauri build` rather than a plain
-`cargo build` for a real binary: it embeds the UI and enables the release-only protections such as the CSP.
+Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the Tauri release targets to verify the embedded frontend and content security policy. The frontend uses HTML, CSS, and JavaScript with no Node build step. Both clients use the same Rust search, category, quantity, sorting, and export rules.
 
-To smoke-test against your own dumps, put them in `dumps/` at the repo root (git-ignored), then from `src-tauri` run
-`cargo test -- --ignored --nocapture real_dumps`.
+### Windows cross-build
 
-There's no CI. Before opening a pull request, run `make lint test`.
+1. Add `x86_64-pc-windows-msvc` with `rustup target add x86_64-pc-windows-msvc` from the repo root.
+2. Install `cargo-xwin`, Clang, LLD, and LLVM. The first cross-build may fetch the Windows SDK and C runtime.
+3. Install NSIS with x86 Unicode stubs and plugins for the x64 app installers. The Arch AUR recipe may require building with `TARGET_ARCH=x86` and `ZLIB_W32=/usr/i686-w64-mingw32/`.
+4. Run `make win`, or select `make win-gui` or `make win-tui`.
 
-## Project layout
+## Local data and privacy
 
-| Path | What's there |
-|---|---|
-| `src-tauri/src/inventory/` | Reading dumps and building the comparison. Plain Rust with no Tauri parts, and its unit tests. |
-| `src-tauri/src/commands.rs` | Commands the window can call |
-| `src-tauri/capabilities/main.json` | Permissions for the app’s commands |
-| `ui/` | The window: `index.html` (including the F1 help), `app.js`, `style.css` and brand art |
-| `docs/b-for-item-search.1` | The man page |
-| `Makefile` | Build, install and Windows targets |
-| `packaging/arch/PKGBUILD` | Arch package (builds `main` over SSH) |
-| `packaging/linux/` | The desktop menu entry |
+- Refresh reads the selected extractor output and saves a CRLF snapshot in the chosen folder. Conflicting or empty replacements and snapshot removal ask for confirmation.
+- Folder scans consider the 100 newest eligible top-level `.ini` and `.json` files, up to 32 MiB each. Refresh imports cap the extractor file at 20 MiB.
+- Desktop paths are selected through native dialogs. The webview uses an explicit command allowlist and renders dump data as text. Release builds enforce a CSP.
+- Inventory and wiki link resolution work offline. Opening a verified wiki link hands it to the browser. The local diagnostic log omits paths, names, and item contents by default.
 
-## License
+## Project links
 
-[MIT](LICENSE)
+[Roadmap and release checks](plan.md) · [Developer guide](CLAUDE.md) · [Synthetic fixtures](tests/fixtures/README.md) · [Man page](docs/b-for-item-search.1) · [MIT license](LICENSE)
 
----
-
-Part of the **B for Brahmin** family of Fallout 76 tools, which shares its look with
-[B for Brahmin](https://github.com/o1crimsor1o/b_for_brahmin). Item data comes from
-[Invent-O-Matic-Stash](https://github.com/MsZelia/Invent-O-Matic-Stash) by MsZelia. Not affiliated with Bethesda.
+Part of the [B for Brahmin](https://github.com/o1crimsor1o/b_for_brahmin) family of Fallout 76 tools. Unaffiliated with Bethesda.

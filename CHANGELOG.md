@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.11.0
+
+### Desktop and terminal
+
+- Share the Brahmin family look with the bot, mod manager, and downloader: boxes and fields have outlines that stand out at least 3:1 from their background, body text is 15px, and no text is smaller than 12px. The terminal client uses the same pink selection bar, outlined boxes, accent titles, and aubergine background.
+- Export filtered results or selected rows as CSV, JSON, or TXT, with the saved path shown after export.
+- Make inventory rows easier to scan and mark verified Fallout Wiki links next to item names. Add a desktop detail panel with holdings and optional local Fallout item thumbnails.
+- Add a keyboard-driven terminal client for Linux and Windows with search, filters, export, and snapshot management.
+- Install `b-for-item-search-gui` and `b-for-item-search-tui` side by side. A shared startup lock allows one interactive client per user profile.
+- Preview the auto-detected dump's character, level, and freshness before importing.
+- Confirm the snapshot policy: skip unchanged dumps and replace the full saved snapshot on Overwrite.
+- Confirm snapshot removal, back up imported snapshots, and restore into a new folder.
+- Add About with build, library, memory, and diagnostic reports.
+- Animate brahmin in About, empty views, and Refresh feedback. One preference controls all desktop motion.
+
+### Builds and packaging
+
+- Build both Linux executables and both Windows NSIS installers with plain `make`, or select a single client and platform.
+- Give the Windows terminal client a separate per-user installer, Start menu entry, and uninstaller.
+- Build the Arch package with the system Tauri CLI. Add local Debian and Fedora RPM recipes for both clients.
+- Update Ratatui to 0.30.2 and Crossterm to 0.29.0. Resolve the terminal layout cache to `lru` 0.18.5.
+
+### Internals
+
+- Share inventory search, category grouping, quantities, sorting, and CSV/JSON/TXT formatting across the desktop and terminal clients.
+- Tie desktop view and export requests to the loaded inventory revision. Discard older view responses when filters change.
+
+### Verification
+
+- Pass lint and shared tests with 36 passing and one real-dump test ignored. Complete the Linux TUI smoke test and produce both Windows installers.
+- Leave native Windows runtime, desktop parity, and Debian and Fedora package builds open. See the [verification matrix](plan.md#build-and-verification-status).
+
 ## 0.10.1
 
 - Upgrade Tauri and the checksum and lockfile dependencies. Use the desktop portal for Linux file dialogs.
@@ -18,7 +50,6 @@
 ## 0.8.0
 
 - Rename the app to B for Item Search and the executable and man page to `b-for-item-search`.
-
 - Refocus B for Item Search on viewing inventories and importing dumps. Remove the Better Inventory, Improved Pipboy Stats, and Improved Workbench configuration editors. Existing mod configuration files and timestamped backups stay in place.
 - Reject imports that would overwrite an existing file that does not contain a character dump.
 

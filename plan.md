@@ -2,13 +2,15 @@
 
 > **Status:** Active development roadmap
 >
-> **Last updated:** 2026-11-29
+> **Last updated:** 2026-11-30
 >
-> **Current milestone:** v0.10.1 dependency refresh.
+> **Current milestone:** 0.11.0 released with the desktop and terminal changes.
 
-## How to use this plan (for the implementing agent)
+[Build status](#build-and-verification-status) · [Release checklist](#9-documentation-and-release-checklist) · [Next steps](#10-remaining-implementation-order)
 
-- This plan is written to be executed by an AI coding agent (Claude Code). Items marked **(decided)** are settled policy: implement them as written, do not reinterpret or redesign them.
+## How to use this plan
+
+- Items marked **(decided)** are settled policy: implement them as written, do not reinterpret or redesign them.
 - Items in **section 11 (Open questions)** are unsettled: do not silently guess. Either defer the affected feature until the question is answered, or propose a concrete solution in the PR description and wait for approval.
 - Defaults that this plan specifies with concrete numbers are *initial values*: implement them centralized in one documented constants/validation module, not scattered as magic numbers, so tuning is a one-place change.
 - Existing repo conventions live in the repo’s `CLAUDE.md`, including the workflow, service policy, and branding sources. Consult it before coding.
@@ -29,9 +31,23 @@
 
 - v0.8.0 shipped the inventory-only refocus and rename at `56d5ca0`. v0.9.0 adds exact-star search, category controls, filtered export, and visible dump source paths.
 - The tree includes Refresh-triggered import, Steam discovery and manual source selection, synthetic fixtures, grouped Inventory and Characters tabs, saved filters, verified wiki links from a bundled catalog, and the refresh and resting brahmin assets.
-- The application is **B for Item Search**. The executable, Linux desktop entry and icon, and man page use `b-for-item-search`. The Arch package is `b-for-item-search-git`.
+- The application is **B for Item Search**. The desktop executable, Linux launcher, and launcher icon use `b-for-item-search-gui`. The terminal executable uses `b-for-item-search-tui`. Both clients share an instance lock per user profile. The Arch package is `b-for-item-search-git`.
 - The existing Tauri identifier and managed snapshot metadata key preserve access to existing settings and imported dumps. Brahmin artwork and references to the sibling B for Brahmin project remain part of the branding.
 - The release workflow, no-paid-services policy, and branding sources are documented in `CLAUDE.md`.
+
+### Build and verification status
+
+Recorded 2026-11-30. Build and runtime results are tracked separately.
+
+| Surface | Completed | Still open |
+|---|---|---|
+| Linux GUI and TUI | Both release executables built and staged side by side. The TUI smoke test covered import, overwrite cancellation, JSON export, backup, removal, restore, About, and lock contention. | Native GUI smoke test for dialogs, animation, and GUI/TUI lock handoff in both launch orders. |
+| Arch / CachyOS | A local-source `makepkg` run confirmed both suffixed executables and the GUI desktop entry. | Rebuild the release candidate and smoke-test the installed package. |
+| Windows x64 | The default Make build produced separate GUI and TUI NSIS installers. Both payloads were inspected. | Native install, upgrade, launch, locking, dialogs, and uninstall checks. |
+| Debian amd64 / Fedora x86-64 | Recipes added. Metadata and Debian Make dry runs checked. | First native package builds and install smoke tests. |
+| Shared checks | `make lint test` passed with 36 tests passing and one real-dump smoke test ignored. | Run the native parity checklist against the release candidate. |
+
+The working tree uses one shared Rust implementation for search, categories, quantity totals, sorting, and CSV/JSON/TXT export. The desktop and terminal keep their own presentation and input. Ratatui is at 0.30.2, Crossterm 0.29.0, and patched `lru` 0.18.5. The desktop uses Tauri 2.13.0.
 
 ## 1a. Git workflow: commits, pushes, PRs, and versioning
 
@@ -55,7 +71,7 @@
 
 - Follow SemVer: major for breaking changes (schema/import-format incompatibility, removed features), minor for new features, patch for fixes. While the version is 0.x, breaking changes ship as a minor-numbered release.
 - **One version bump per merge to `main`.** Bump the version as part of the feature's final commit before opening its PR — never merge a feature with a stale version. When two workstreams land in one PR (e.g. the import feature plus the brahmin animation assets riding along), a single bump covers both; a separate branding PR, if ever split out, takes its own bump.
-- Update all version locations together in one commit (`tauri.conf.json`, `Cargo.toml`/`Cargo.lock`, PKGBUILD `pkgver`, any UI about-string); verify the full list with a grep at the first bump and record it in `CLAUDE.md`.
+- Update all version locations together in one commit (`tauri.conf.json`, `Cargo.toml`/`Cargo.lock`, Arch `pkgver`, Debian changelog, RPM spec, and man page); verify the full list with a grep at the first bump and record it in `CLAUDE.md`.
 - First-bump audit: grep the repo for the old version string to catch strays — man pages and desktop entries commonly carry version references and are easy to miss. Whatever the grep finds becomes the canonical list recorded in `CLAUDE.md`, so every later bump is mechanical.
 - Arch PKGBUILD: set `pkgrel=1` whenever `pkgver` changes; increment `pkgrel` only when the packaging recipe changes without a version change. Never leave a stale `pkgrel` from a previous version.
 - Tag each merged release on `main` (`vX.Y.Z`) and add a matching `CHANGELOG.md` entry in the same push.
@@ -91,7 +107,7 @@
 ### Process
 
 - Sketch the brahmin character sheet first (poses: walk, idle, glance, success, error) before animating anything.
-- The header brahmin walks back and forth and takes quicker steps during Refresh. Resting artwork is bundled for empty states. Review the remaining animation ideas as separate follow-ups.
+- The desktop ships a walking header, a two-brahmin scene in About, resting motion in empty inventory and character views, and working and successful Refresh poses. Every scene shares the motion toggle and reduces to a static pose with system reduced motion.
 - Each animation ships as its own commit (`feat(branding): ...`), with the asset sources in the same commit.
 - Playful, not busy: animations should never compete with data readability — UI is the point, brahmin is the seasoning.
 
@@ -106,7 +122,7 @@
 
 ### Goal
 
-Implemented in `src-tauri/src/steam.rs`, `import.rs`, `commands.rs`, `settings.rs`, and `ui/app.js`. Current storage uses managed snapshot files and app settings. Merge and wider test coverage remain follow-ups.
+Implemented in `src-tauri/src/steam.rs`, `import.rs`, `commands.rs`, `settings.rs`, and `ui/app.js`. Current storage uses managed snapshot files and app settings. Hands-on platform checks remain open.
 
 When the user presses **Refresh**, detect and import the current Invent-O-Matic dump. Avoid a continuously running watcher and unnecessary background CPU activity.
 
@@ -166,8 +182,7 @@ When the user presses **Refresh**, detect and import the current Invent-O-Matic 
 ### Same-name collisions (decided)
 
 - When an import targets a character name that already exists as a distinct record — including case-only differences — show a confirmation dialog instead of failing silently or overwriting blindly.
-- Dialog options: **Overwrite** (replace the existing character's data with the new dump), **Merge** (reconcile the new items into the existing character's inventory), and **Cancel** (leave everything unchanged).
-- Merge may be more complex (quantity reconciliation, duplicate handling); it is acceptable to ship Overwrite/Cancel first and add Merge in a follow-up, documented as such.
+- Offer **Overwrite** to replace the saved snapshot or **Cancel** to keep it. Each dump is a complete snapshot. Skip unchanged content and use the existing confirmation rules for replacements.
 - The dialog states both names/levels and the import date of the existing record so the user can decide with full information.
 
 ### Destructive-action confirmations (decided)
@@ -209,7 +224,7 @@ When the user presses **Refresh**, detect and import the current Invent-O-Matic 
 - Import a fake dump written in partial chunks; confirm it is not imported until complete and valid.
 - Change the character name and confirm a separate character dump is created.
 - Import a second character's dump and confirm the first character's data is untouched; refresh the first character and confirm only its data is replaced (snapshot policy, section 6).
-- Test the same-name collision dialog: an exact name from a different source and a case-only difference (`CRiMSOR` vs `crimsor`) must both trigger it on both platforms. Check that a normal exact-name refresh from the same source proceeds automatically. Exercise Overwrite and Cancel, and add coverage for Merge when it ships.
+- Test the same-name collision dialog: an exact name from a different source and a case-only difference (`CRiMSOR` vs `crimsor`) must both trigger it on both platforms. Check that a normal exact-name refresh from the same source proceeds automatically. Exercise Overwrite and Cancel.
 - Test that no startup import occurs and imports happen only on Refresh.
 - Test hostile names such as `../evil`, `CON`, and names containing control characters.
 - Test each validation limit from section 2 (file size, nesting, string/array lengths, numeric bounds) with both a violating input and a just-within-bound input.
@@ -243,7 +258,7 @@ The grouped Inventory tab, category controls, fixed order, search, character fil
 
 ## 5. Item identification, wiki links, and images
 
-Wiki links ship from the verified catalog in `src-tauri/src/wiki/`. The API and attribution findings are recorded in `CLAUDE.md`. Image eligibility, caching, and metadata refresh are future work.
+Wiki links ship from the verified catalog in `src-tauri/src/wiki/`. The API and attribution findings are recorded in `CLAUDE.md`. Verified desktop links are marked next to item names. The desktop detail view shows holdings and can load local user-selected thumbnails on demand. Bundled or downloadable Fallout images still require verified file-level licenses and attribution. Wiki links always lead to the Fallout item page.
 
 ### Approach (decided: rules + overrides, deterministic links, images cached)
 
@@ -268,7 +283,7 @@ Wiki links ship from the verified catalog in `src-tauri/src/wiki/`. The API and 
 
 ### Snapshot policy (decided)
 
-Snapshots currently live in files. Stable record IDs, confirmed removal, and backup and restore remain future work. Filtered CSV and JSON export is implemented.
+Imported snapshots live in files with stable UUIDs, confirmed removal, and backup and restore. Restoring an archive opens a new folder. Manually copied dumps remain read-only. CSV, JSON, and TXT export support filtered results and selected rows in both clients.
 
 - Keep only the latest dump per character. Importing a character's dump replaces that character's data only; no snapshot history is retained by default.
 - Other characters' data is never touched or auto-deleted by an import: a character not played recently simply keeps its last-imported inventory until that character is refreshed again.
@@ -283,14 +298,14 @@ Snapshots currently live in files. Stable record IDs, confirmed removal, and bac
 - Track import date/time, source, and content hash (plus source mtime/size for the fast-path skip).
 - Detect stale dumps and explain which data is being displayed; per the snapshot policy, staleness never triggers deletion.
 - Allow removing a character's local imported data without deleting the original source dump; removal requires explicit confirmation (section 2, destructive-action confirmations).
-- Provide a database backup and restore workflow.
-- CSV and JSON exports include the currently filtered results, with a CSV header row for spreadsheet import.
-- Database, identifiers, hashes, and export formats must be compatible across platforms so a dump directory or database moved between Windows and Linux keeps working.
+- Back up managed snapshot files and restore into a fresh folder.
+- CSV, JSON, and TXT exports support matching results or the selected subset, and report their save destination. CSV includes a spreadsheet header row.
+- Snapshot archives, identifiers, hashes, and export formats must be compatible across platforms so a dump directory or database moved between Windows and Linux keeps working.
 
 ## 7. Architecture and maintainability
 
-- Keep file parsing, validation, database operations, wiki lookup, and UI presentation separated.
-- Keep database schema changes versioned and provide migrations.
+- Keep file parsing, validation, snapshot storage, wiki lookup, and UI presentation separated. Both clients use the same inventory query and export modules.
+- Version snapshot metadata and backup formats. Provide migrations when formats change.
 - Use a clear, documented data model for characters, inventory entries, item metadata, wiki links, and cached images.
 - Avoid unnecessary dependencies; prefer solutions that work offline and do not require paid services. Adding a crate/dependency requires a one-line justification in the PR description.
 - Keep platform-specific file detection isolated from shared import logic; shared logic owns behavior, platform code owns only paths and access details (see parity rule, section 0).
@@ -301,8 +316,10 @@ Snapshots currently live in files. Stable record IDs, confirmed removal, and bac
 
 ## 8. Diagnostics and user feedback
 
-- Provide useful error messages for detection, parsing, import, and database failures.
-- Add a diagnostic log that can help troubleshoot problems without recording unnecessary personal data or full inventory contents by default. Log categories (detection, validation, import, database) with per-entry timestamps and error kinds; no item names, no inventory contents, no character data in the default log. Retention: cap the log at a modest fixed size (e.g. a few hundred KB, rotated) — exact value is an implementation constant.
+About includes build and memory details, diagnostic log copy, system info copy, and opt-in validation details. The terminal build exposes equivalent reports.
+
+- Provide useful error messages for detection, parsing, import, and storage failures.
+- Add a diagnostic log that can help troubleshoot problems without recording unnecessary personal data or full inventory contents by default. Log categories (detection, validation, import, storage) with per-entry timestamps and error kinds; no item names, no inventory contents, no character data in the default log. Retention uses two local segments of up to 128 KiB each.
 - Include an easy way to copy diagnostic details for bug reports.
 - Add a "copy system info" action that includes OS, Steam flavor, detected install path, and dump file size — bug reports for a two-platform app depend on this.
 - Offer a verbose-import mode that logs the validation failure reason (which field, what type was expected) so users can fix broken dumps without the app logging their inventory.
@@ -322,9 +339,9 @@ Update these together when import behavior or security changes:
 Before merging:
 
 - Run `make lint test`.
-- Run `make win`.
-- Run `makepkg`.
-- Test the Linux package and Windows build where practical.
+- Run `make` from Linux to build both Linux executables and both Windows installers. The individual targets are `linux-gui`, `linux-tui`, `win-gui`, and `win-tui`.
+- Run `makepkg` and verify both executables and the desktop entry in the Arch package. Verify the Debian and Fedora RPM recipes on native x86-64 builders before publishing those packages.
+- Run the desktop and terminal smoke checklist in `CLAUDE.md` on Arch Linux and native Windows. Verify both startup-lock launch orders, native file dialogs, animation preferences, and terminal input. Record native runtime results separately from cross-build results.
 - Run through the parity smoke test (section 3) on both platforms: same options, same UI, same behavior, including CRLF output where files are written and identical animation assets; document any justified exception.
 - Verify manual file selection and auto-detection fallback behavior.
 - Verify imports occur only on Refresh and no unexpected file writes occur.
@@ -335,16 +352,14 @@ Before merging:
 
 ## 10. Remaining implementation order
 
-1. Finish v0.10.1 release verification, including native dialogs and Windows/Linux parity.
-2. Expand fixture-based import coverage where section 3 calls for checks beyond the existing tests. Use the existing snapshot storage for import work. Evaluate storage changes when a management feature needs them.
-3. Add character management, including confirmed removal, stable record IDs, and backup/restore. Follow with diagnostics.
-4. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
+1. Finish native GUI and TUI parity checks on Linux and Windows. Test the Windows installers, file dialogs, motion preferences, and switching between clients.
+2. Verify the Debian and Fedora recipes on native package builders before publishing those packages.
+3. Add lazy wiki image caching after verifying file-level licensing and attribution. Keep the bundled link catalog available offline.
 
-The animated header brahmin and static resting brahmin are bundled. Additional artwork from section 1b can be developed independently as the remaining use cases are defined. Merge reconciliation stays open under section 11.
+The header, About, empty views, and Refresh feedback use the bundled animated brahmin. Startup and error-specific poses remain ideas for later artwork.
 
 ## 11. Open questions / decisions to confirm
 
 > **Agent instruction:** for each item below, the affected feature is deferred until the user answers. Proposing a concrete recommendation in a PR description is welcome; guessing is not.
 
-- Merge semantics for the same-name collision dialog: exact reconciliation rules (quantities, duplicates, categories) — define when Merge is implemented. Until then, ship Overwrite/Cancel only.
 - Brahmin art style details (color palette matching existing branding, level of anthropomorphism, animation durations) — settle at the character-sheet sketch step in section 1b.
