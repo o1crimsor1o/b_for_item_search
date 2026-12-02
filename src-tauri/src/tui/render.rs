@@ -9,8 +9,18 @@ use super::{App, Modal, Screen};
 use crate::inventory::model::{Comparison, ItemRow};
 use crate::inventory::view::{Location, Query, CATEGORIES};
 
-const ACCENT: Color = Color::LightMagenta;
-const DIM: Color = Color::Gray;
+// Brahmin family palette, from b_for_brahmin_bot/src/theme.py (see ui/style.css).
+const ACCENT: Color = Color::Rgb(0xF4, 0xA3, 0xBE);
+const INK: Color = Color::Rgb(0x2B, 0x0F, 0x1C);
+const DIM: Color = Color::Rgb(0xBD, 0xA3, 0xAD);
+const BOX: Color = Color::Rgb(0x9A, 0x5C, 0x72);
+
+/// A titled box with a visible outline and the title in the accent color.
+fn panel<'a>() -> Block<'a> {
+    Block::bordered()
+        .border_style(Style::default().fg(BOX))
+        .title_style(Style::default().fg(ACCENT).add_modifier(Modifier::BOLD))
+}
 
 fn safe_char(ch: char) -> bool {
     !ch.is_control() && !matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
@@ -30,7 +40,7 @@ fn oneline(text: &str) -> String {
 
 fn selected() -> Style {
     Style::default()
-        .fg(Color::Black)
+        .fg(INK)
         .bg(ACCENT)
         .add_modifier(Modifier::BOLD)
 }
@@ -62,7 +72,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
             Line::from(oneline(&folder)),
             Line::from(oneline(&app.source)),
         ])
-        .block(Block::bordered().title(Span::styled(
+        .block(panel().title(Span::styled(
             " B for Item Search ",
             Style::default().fg(ACCENT).bold(),
         ))),
@@ -136,7 +146,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
             frame.render_widget(
                 Paragraph::new(text)
                     .wrap(Wrap { trim: false })
-                    .block(Block::bordered().title(*title)),
+                    .block(panel().title(*title)),
                 main,
             );
             "↑↓ Scroll   e Save report   v Toggle verbose import logging   Esc Return"
@@ -214,8 +224,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
                 ("Confirm", oneline(message), "y Confirm · n or Esc Cancel")
             }
         };
-        let block =
-            Block::bordered().title(Span::styled(title, Style::default().fg(ACCENT).bold()));
+        let block = panel().title(Span::styled(title, Style::default().fg(ACCENT).bold()));
         let inside = block.inner(dialog);
         frame.render_widget(block, dialog);
         let [body, hint_area] =
@@ -246,10 +255,7 @@ fn menu(frame: &mut Frame<'_>, area: Rect, title: &str, labels: Vec<String>, sel
             }
         })
         .collect();
-    frame.render_widget(
-        Paragraph::new(lines).block(Block::bordered().title(title)),
-        area,
-    );
+    frame.render_widget(Paragraph::new(lines).block(panel().title(title)), area);
 }
 
 fn characters(frame: &mut Frame<'_>, area: Rect, app: &App) {
@@ -322,7 +328,7 @@ fn characters(frame: &mut Frame<'_>, area: Rect, app: &App) {
     .header(
         TableRow::new(["Character", "Level", "Snapshot", "Updated"]).style(Style::default().bold()),
     )
-    .block(Block::bordered().title("Characters"));
+    .block(panel().title("Characters"));
     frame.render_widget(table, area);
 }
 
@@ -428,7 +434,7 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .chain(std::iter::repeat_n(Constraint::Length(13), names.len()));
     let table = Table::new(rows, widths)
         .header(TableRow::new(headings).style(Style::default().bold()))
-        .block(Block::bordered().title(title));
+        .block(panel().title(title));
     frame.render_widget(table, table_area);
     let detail = app.item().map_or_else(
         || "Enter Collapse / expand category · ←/→ Character columns".into(),

@@ -4,6 +4,7 @@
 
 ### Desktop and terminal
 
+- Share the Brahmin family look with the bot, mod manager, and downloader: boxes and fields have outlines that stand out at least 3:1 from their background, body text is 15px, and no text is smaller than 12px. The terminal client uses the same pink selection bar, outlined boxes, and accent titles.
 - Export filtered results or selected rows as CSV, JSON, or TXT, with the saved path shown after export.
 - Make inventory rows easier to scan and mark verified Fallout Wiki links next to item names. Add a desktop detail panel with holdings and optional local Fallout item thumbnails.
 - Add a keyboard-driven terminal client for Linux and Windows with search, filters, export, and snapshot management.

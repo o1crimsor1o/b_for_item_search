@@ -1,10 +1,12 @@
-/* Brahmin palette and type, shared with the B for Brahmin Control Terminal (b_for_brahmin/src/theme.py). */
+/* Brahmin family palette and type. The reference is the B for Brahmin Bot Control Panel (b_for_brahmin_bot/src/theme.py).
+   Boxes and fields are outlined in --box (3:1 on every surface); --line is only for rules inside a box. */
 :root {
   --bg: #191216;
   --panel: #221A1E;
   --panel-hi: #2C2228;
   --header: #33252D;
   --line: #55394A;
+  --box: #9A5C72;
   --accent: #F4A3BE;
   --accent-hi: #FFC4D7;
   --accent-dim: #9A5C72;
@@ -38,7 +40,7 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 var(--font-text);
+  font: 15px/1.4 var(--font-text);
 }
 
 button, input, select { font: inherit; color: inherit; }
@@ -116,7 +118,7 @@ body:has(dialog[open]) :is(header, main, .import-feedback) :is(.brahmin-walk, .b
   height: 112px;
   overflow: hidden;
   margin-top: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-radius: 10px;
   background:
     radial-gradient(ellipse at 28% 82%, #613244 0%, transparent 55%),
@@ -193,7 +195,7 @@ body:has(dialog[open]) :is(header, main, .import-feedback) :is(.brahmin-walk, .b
 .btn {
   padding: 5px 12px;
   background: transparent;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   color: var(--text);
   font-family: var(--font-display);
   font-weight: 700;
@@ -229,7 +231,7 @@ main {
   width: 100%;
   padding: 6px 28px 6px 10px;
   background: var(--field);
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
 }
 
 .search input:focus { border-color: var(--accent); outline: none; }
@@ -237,7 +239,7 @@ main {
 
 .search kbd {
   position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-  padding: 0 5px; border: 1px solid var(--line); font-size: 12px; line-height: 16px;
+  padding: 0 5px; border: 1px solid var(--box); font-size: 12px; line-height: 16px;
 }
 
 .field { display: flex; align-items: center; gap: 6px; color: var(--text-dim); }
@@ -249,7 +251,7 @@ main {
     linear-gradient(45deg, transparent 50%, var(--accent) 50%) right 15px center / 5px 5px no-repeat,
     linear-gradient(-45deg, transparent 50%, var(--accent) 50%) right 10px center / 5px 5px no-repeat,
     var(--field);
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-radius: 0;
   color: var(--text);
   cursor: pointer;
@@ -258,7 +260,7 @@ main {
 .field select:focus { border-color: var(--accent); outline: none; }
 .field select option { background: var(--panel); color: var(--text); }
 
-.segmented { display: flex; border: 1px solid var(--line); }
+.segmented { display: flex; border: 1px solid var(--box); }
 
 .segmented button {
   padding: 5px 12px;
@@ -279,7 +281,7 @@ main {
 
 .warnings {
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-left: 3px solid var(--amber);
   background: var(--panel);
   color: var(--amber);
@@ -288,7 +290,7 @@ main {
 .warnings ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-dim); }
 
 /* ---------------------------------------------------------------- panels */
-.panel { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); }
+.panel { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--box); }
 
 .panel-head {
   display: flex;
@@ -404,7 +406,7 @@ td.total .count { color: var(--accent); }
   max-height: calc(100vh - 48px);
   padding: 0;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   color: var(--text);
 }
 
@@ -436,7 +438,7 @@ td.total .count { color: var(--accent); }
 .help .keys kbd {
   display: inline-block;
   padding: 0 6px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   color: var(--text);
   font-size: 13px;
 }
@@ -467,7 +469,7 @@ td.total .count { color: var(--accent); }
   margin: .3rem 0 0;
   padding: .65rem;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
 }
 .category-picker label { display: flex; margin-block: .2rem; }
 .category-sections { overflow: auto; min-height: 0; }
@@ -524,10 +526,10 @@ td.total .count { color: var(--accent); }
 
 .wiki-marker {
   padding: 0 .35rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-radius: 4px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -572,12 +574,12 @@ td.total .count { color: var(--accent); }
 
 .item-details-button {
   padding: 0 .4rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-radius: 4px;
   background: var(--panel);
   color: var(--text-dim);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -589,7 +591,7 @@ td.total .count { color: var(--accent); }
 .item-figure {
   margin: 0 0 .75rem;
   padding: .75rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--box);
   border-radius: 8px;
   background: var(--bg);
 }
