@@ -16,7 +16,7 @@ Compare inventory and stash side by side in a desktop window or a terminal.</p>
 </p>
 
 > [!NOTE]
-> The working tree reports version **0.10.1** and includes **Unreleased** changes. Builds are local.
+> The working tree reports version **0.11.0**. Builds are local.
 > See the [verification matrix](plan.md#build-and-verification-status) for what has run and what still needs a native test.
 
 ## Quick start

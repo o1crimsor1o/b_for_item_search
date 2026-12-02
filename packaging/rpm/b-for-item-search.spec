@@ -1,5 +1,5 @@
 Name:           b-for-item-search
-Version:        0.10.1
+Version:        0.11.0
 Release:        1%{?dist}
 Summary:        Fallout 76 inventory comparison for desktop and terminal
 License:        MIT
@@ -50,5 +50,8 @@ cargo test --frozen --features tui
 %{_mandir}/man1/b-for-item-search.1*
 
 %changelog
+* Tue Dec 01 2026 o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com> - 0.11.0-1
+- Share the Brahmin family look and add the terminal client and exports.
+
 * Mon Nov 30 2026 o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com> - 0.10.1-1
 - Package the desktop and terminal clients together.

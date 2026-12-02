@@ -4,7 +4,7 @@
 >
 > **Last updated:** 2026-11-30
 >
-> **Current milestone:** Verify the unreleased desktop and terminal changes on the 0.10.1 working-tree version.
+> **Current milestone:** 0.11.0 released with the desktop and terminal changes.
 
 [Build status](#build-and-verification-status) · [Release checklist](#9-documentation-and-release-checklist) · [Next steps](#10-remaining-implementation-order)
 
