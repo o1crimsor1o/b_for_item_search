@@ -114,6 +114,11 @@ fn main() {
 
 #[cfg(feature = "desktop")]
 fn desktop_manifest() {
+    // Older Tauri CLIs set this even for Linux targets. The setting only affects
+    // MSVC, so discard it on other targets before tauri-build reads it.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        env::remove_var("STATIC_VCRUNTIME");
+    }
     // Declaring an app manifest makes every app command deny-by-default; each
     // must then be granted explicitly in capabilities/main.json.
     let attributes = tauri_build::Attributes::new()
