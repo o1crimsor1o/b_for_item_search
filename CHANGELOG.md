@@ -2,6 +2,8 @@
 
 ## 0.11.1
 
+- Backup refuses to run when it would leave snapshots out, and names the files it could not include.
+
 - Item Search checks its settings file and folder before reading them.
 
 - Added simpler help for refreshing a character and checking which file the app used.

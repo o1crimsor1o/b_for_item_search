@@ -129,7 +129,13 @@ pub fn remove(
 pub fn backup(folder: &Path, destination: &Path) -> Result<usize> {
     let folder = checked_folder(folder)?;
     let limits = Limits::default();
-    let (dumps, _) = inventory::read_dumps(&folder, &limits).map_err(io_error)?;
+    let (dumps, skipped) = inventory::read_dumps(&folder, &limits).map_err(io_error)?;
+    if !skipped.is_empty() {
+        return Err(format!(
+            "The backup would leave files out, so none was made: {}",
+            skipped.join("; ")
+        ));
+    }
     let parent = destination
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -272,6 +278,13 @@ mod tests {
                 .collect::<Vec<_>>()
         );
         assert_eq!(result.items.len(), existing.items.len());
+        fs::write(folder.join("broken.ini"), b"not a snapshot").unwrap();
+        let incomplete = root.path().join("incomplete.bfisbackup");
+        assert!(backup(&folder, &incomplete)
+            .unwrap_err()
+            .contains("broken.ini"));
+        assert!(!incomplete.exists());
+        fs::remove_file(folder.join("broken.ini")).unwrap();
         assert!(fs::read(restored.join("Aster.ini"))
             .unwrap()
             .ends_with(b"\r\n"));

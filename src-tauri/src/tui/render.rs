@@ -75,11 +75,9 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
         |path| format!("Folder: {}", path.display()),
     );
     frame.render_widget(
-        Paragraph::new(header_lines(&folder, &app.source, show_badge))
-        .block(panel().title(Span::styled(
-            " B for Item Search ",
-            Style::default().fg(ACCENT).bold(),
-        ))),
+        Paragraph::new(header_lines(&folder, &app.source, show_badge)).block(panel().title(
+            Span::styled(" B for Item Search ", Style::default().fg(ACCENT).bold()),
+        )),
         header,
     );
 
@@ -256,20 +254,27 @@ fn header_lines(folder: &str, source: &str, show_badge: bool) -> Vec<Line<'stati
         b'T' => Some(Color::Cyan),
         _ => None,
     };
-    rows.chunks_exact(2).enumerate().map(|(row, pair)| {
-        let mut spans: Vec<_> = pair[0].iter().zip(pair[1]).map(|(&top, &bottom)| {
-            match (color(top), color(bottom)) {
-                (Some(fg), Some(bg)) => Span::styled("▀", Style::default().fg(fg).bg(bg)),
-                (Some(fg), None) => Span::styled("▀", Style::default().fg(fg)),
-                (None, Some(fg)) => Span::styled("▄", Style::default().fg(fg)),
-                (None, None) => Span::raw(" "),
+    rows.as_chunks::<2>()
+        .0
+        .iter()
+        .enumerate()
+        .map(|(row, pair)| {
+            let mut spans: Vec<_> = pair[0]
+                .iter()
+                .zip(pair[1])
+                .map(|(&top, &bottom)| match (color(top), color(bottom)) {
+                    (Some(fg), Some(bg)) => Span::styled("▀", Style::default().fg(fg).bg(bg)),
+                    (Some(fg), None) => Span::styled("▀", Style::default().fg(fg)),
+                    (None, Some(fg)) => Span::styled("▄", Style::default().fg(fg)),
+                    (None, None) => Span::raw(" "),
+                })
+                .collect();
+            if let Some(label) = labels.get(row) {
+                spans.push(Span::raw(format!("  {label}")));
             }
-        }).collect();
-        if let Some(label) = labels.get(row) {
-            spans.push(Span::raw(format!("  {label}")));
-        }
-        Line::from(spans)
-    }).collect()
+            Line::from(spans)
+        })
+        .collect()
 }
 
 fn menu(frame: &mut Frame<'_>, area: Rect, title: &str, labels: Vec<String>, selection: usize) {

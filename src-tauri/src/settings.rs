@@ -1,7 +1,7 @@
 //! Persists the selected folder, manual source, and diagnostic preferences.
 
-use std::{fs, io::Read};
 use std::path::PathBuf;
+use std::{fs, io::Read};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,9 @@ pub fn config_dir() -> Option<PathBuf> {
 fn prepare_config_dir(config: &std::path::Path) -> Result<(), String> {
     fs::create_dir_all(config).map_err(|err| err.to_string())?;
     if !crate::import::directory(&fs::symlink_metadata(config).map_err(|err| err.to_string())?) {
-        return Err("The Item Search settings folder must be a regular folder, without a link.".into());
+        return Err(
+            "The Item Search settings folder must be a regular folder, without a link.".into(),
+        );
     }
     Ok(())
 }
