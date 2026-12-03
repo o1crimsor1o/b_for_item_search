@@ -13,3 +13,11 @@ endif
 
 override_dh_auto_install:
 	$(MAKE) install install-tui DESTDIR="$(CURDIR)/debian/b-for-item-search" PREFIX=/usr
+
+# The release builds carry no debug information, so there is no -dbgsym package to make.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+# CHANGELOG.md is the app's own history (installed as a doc), not the Debian changelog.
+override_dh_installchangelogs:
+	dh_installchangelogs -XCHANGELOG.md

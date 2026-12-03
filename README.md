@@ -111,48 +111,37 @@ The desktop brahmin walk in the header and About, rest in empty views, and react
 
 ### Arch Linux
 
-Install `base-devel` and load a GitHub SSH key with access to the private repository. From the repo root:
+Install `base-devel` and `cargo-tauri`. From the repo root, build the committed checkout and install the result:
 
 ```bash
-cd packaging/arch
-makepkg -si
+make aur
+sudo pacman -U dist/b-for-item-search-git-*.pkg.tar.zst
 ```
 
-The recipe builds `main` with `/usr/bin/cargo-tauri` and installs both clients as `b-for-item-search-git`. Repeat the command to update. Remove it with `sudo pacman -R b-for-item-search-git`.
+To build `main` straight from GitHub instead, load a GitHub SSH key with access to the private repository and run `makepkg -si` in `packaging/arch`. Either way the package is `b-for-item-search-git`. Remove it with `sudo pacman -R b-for-item-search-git`.
 
 ### Debian and Fedora
 
-The recipes use a native x86-64 build environment and package both clients, the launcher, icons, and man page. The recipes have had static checks and still need native package builds.
+`make deb` and `make rpm` package both clients, the launcher, icons, and man page from the committed checkout into `dist/`.
 
 <details>
-<summary>Packaging dependencies and commands</summary>
+<summary>Packaging dependencies</summary>
 
-Install the pinned Rust toolchain and Tauri CLI 2.13 using the [source build setup](#build-from-source). Fetch the locked Cargo dependencies first:
+Install the pinned Rust toolchain and Tauri CLI 2.13 using the [source build setup](#build-from-source). The targets fetch the locked Cargo dependencies, then build offline.
 
-```bash
-(cd src-tauri && cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')")
-```
-
-**Debian** uses [`debian/`](debian/). Install `build-essential`, `debhelper`, `pkgconf`, `libgtk-3-dev`, `librsvg2-dev`, `libwayland-dev`, and `libwebkit2gtk-4.1-dev`. From the repo root, run:
+**Debian** uses [`debian/`](debian/). Install `devscripts`, `build-essential`, `debhelper`, `pkgconf`, `libgtk-3-dev`, `librsvg2-dev`, `libwayland-dev`, and `libwebkit2gtk-4.1-dev`, then:
 
 ```bash
-dpkg-buildpackage -b -us -uc
+make deb
+sudo apt install ./dist/b-for-item-search_*.deb
 ```
 
-The packages appear in the parent directory.
-
-**Fedora** uses the [RPM spec](packaging/rpm/b-for-item-search.spec). Install `rpm-build` and the spec's `BuildRequires`, then run from the committed checkout to package:
+**Fedora** uses the [RPM spec](packaging/rpm/b-for-item-search.spec). Install `rpm-build` and the spec's `BuildRequires` (`sudo dnf builddep packaging/rpm/b-for-item-search.spec`), then:
 
 ```bash
-version=$(sed -n 's/^Version:[[:space:]]*//p' packaging/rpm/b-for-item-search.spec)
-rpm_tree=$(mktemp -d)
-mkdir -p "$rpm_tree/SOURCES"
-git archive --format=tar.gz --prefix="b-for-item-search-$version/" \
-  -o "$rpm_tree/SOURCES/b-for-item-search-$version.tar.gz" HEAD
-rpmbuild --define "_topdir $rpm_tree" -bb packaging/rpm/b-for-item-search.spec
+make rpm
+sudo dnf install ./dist/b-for-item-search-*.rpm
 ```
-
-The RPM appears under `$rpm_tree/RPMS/x86_64/`.
 
 </details>
 

@@ -50,6 +50,9 @@ cargo test --frozen --features tui
 %{_mandir}/man1/b-for-item-search.1*
 
 %changelog
+* Thu Dec 03 2026 o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com> - 0.11.1-1
+- Use the shared Brahmin family name and icons.
+
 * Tue Dec 01 2026 o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com> - 0.11.0-1
 - Share the Brahmin family look and add the terminal client and exports.
 

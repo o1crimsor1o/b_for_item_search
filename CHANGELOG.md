@@ -2,6 +2,8 @@
 
 ## 0.11.1
 
+- `make deb`, `make rpm` and `make aur` build Debian, Fedora and Arch packages of the committed checkout into `dist/`. The Debian and Fedora package versions now match the app, and the Debian package is in the `utils` section.
+
 - The app-menu, Start menu and installer icons use the shared Brahmin family badge with a magnifier in the corner, and the README opens with the family banner.
 
 - The app is now called B for Brahmin Item Search, matching the rest of the Brahmin family. Windows installers keep their earlier name so existing installs update in place.

@@ -8,6 +8,7 @@
 #   make win-gui            build the Windows GUI installer
 #   make win-tui            build the Windows TUI installer
 #   make install install-tui  install both prebuilt Linux clients under PREFIX
+#   make deb / rpm / aur    build a Debian, Fedora or Arch package of the committed HEAD into dist/
 #
 # Build as your user first. Install targets only copy current build outputs.
 
@@ -45,7 +46,7 @@ SOURCES := $(shell find $(TAURI)/src $(TAURI)/capabilities ui -type f) \
 	$(TAURI)/Cargo.toml $(TAURI)/Cargo.lock $(TAURI)/build.rs $(TAURI)/tauri.conf.json
 
 .PHONY: all linux linux-gui linux-tui win win-gui win-tui build gui tui tui-win \
-	install install-tui uninstall uninstall-tui test lint clean check-tauri check-win check-nsis check-win-tools help
+	install install-tui uninstall uninstall-tui deb rpm aur test lint clean check-tauri check-win check-nsis check-win-tools help
 
 .NOTPARALLEL: win
 
@@ -129,5 +130,9 @@ check-win-tools:
 check-nsis:
 	@command -v $(MAKENSIS) >/dev/null || { echo "makensis missing: install NSIS built for x86 (see README)"; exit 1; }
 
+deb rpm aur:
+	PACKAGE=$(APP) VERSION="$(VERSION)" RPM_SPEC=packaging/rpm/$(APP).spec PKGBUILD=packaging/arch/PKGBUILD \
+		FETCH="cd $(TAURI) && cargo fetch --locked" sh packaging/build-package.sh $@
+
 help:
-	@sed -n '3,10p' Makefile | sed 's/^# *//'
+	@sed -n '3,11p' Makefile | sed 's/^# *//'
