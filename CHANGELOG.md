@@ -2,6 +2,8 @@
 
 ## 0.11.1
 
+- The app-menu, Start menu and installer icons use the shared Brahmin family badge.
+
 - The app is now called B for Brahmin Item Search, matching the rest of the Brahmin family. Windows installers keep their earlier name so existing installs update in place.
 
 - Backup refuses to run when it would leave snapshots out, and names the files it could not include.

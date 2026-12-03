@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ui/brand/emblem.png" width="96" alt="Two brahmin heads in a pink ring">
+  <img src="ui/brand/brahmin-gui-badge.png" width="96" alt="The pink two-headed brahmin badge">
 </p>
 
 <h1 align="center">B for Brahmin Item Search</h1>
