@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=B for Item Search
+Name=B for Brahmin Item Search
 GenericName=Inventory Viewer
 Comment=Compare Fallout 76 inventories across characters from Invent-O-Matic dumps
 Exec=b-for-item-search-gui

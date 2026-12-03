@@ -76,7 +76,10 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
     );
     frame.render_widget(
         Paragraph::new(header_lines(&folder, &app.source, show_badge)).block(panel().title(
-            Span::styled(" B for Item Search ", Style::default().fg(ACCENT).bold()),
+            Span::styled(
+                " B for Brahmin Item Search ",
+                Style::default().fg(ACCENT).bold(),
+            ),
         )),
         header,
     );

@@ -1,4 +1,4 @@
-# B for Item Search
+# B for Brahmin Item Search
 #
 #   make                    build both Linux binaries and both Windows installers
 #   make linux              build the Linux GUI and TUI

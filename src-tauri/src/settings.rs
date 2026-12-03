@@ -70,7 +70,7 @@ pub fn lock_instance() -> Result<fs::File, String> {
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(std::fs::TryLockError::WouldBlock) => Err(
-            "B for Item Search is already running. Close the open GUI or TUI and try again.".into(),
+            "B for Brahmin Item Search is already running. Close the open GUI or TUI and try again.".into(),
         ),
         Err(std::fs::TryLockError::Error(err)) => Err(format!(
             "Could not check for another running instance: {err}"

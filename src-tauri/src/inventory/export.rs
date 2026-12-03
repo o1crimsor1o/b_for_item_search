@@ -110,7 +110,7 @@ impl Query {
 
     fn export_text(&self, data: &Comparison, matches: &[(usize, usize)], names: &[&str]) -> String {
         let mut lines = vec![format!(
-            "B for Item Search · {} · {} {}",
+            "B for Brahmin Item Search · {} · {} {}",
             self.location.label(),
             matches.len(),
             if matches.len() == 1 { "row" } else { "rows" }

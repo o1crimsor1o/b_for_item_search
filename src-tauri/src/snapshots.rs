@@ -187,7 +187,7 @@ pub fn restore(backup: &Path, parent: &Path) -> Result<PathBuf> {
     let mut reader = BufReader::new(file.take(MAX_BACKUP_BYTES + 1));
     let mut header = [0; BACKUP_HEADER.len()];
     if reader.read_exact(&mut header).is_err() || header != BACKUP_HEADER {
-        return Err("Choose a B for Item Search snapshot backup.".into());
+        return Err("Choose a B for Brahmin Item Search snapshot backup.".into());
     }
     let staged = tempfile::tempdir_in(&parent).map_err(io_error)?;
     let limits = Limits::default();

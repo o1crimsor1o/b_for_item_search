@@ -2,7 +2,7 @@
   <img src="ui/brand/emblem.png" width="96" alt="Two brahmin heads in a pink ring">
 </p>
 
-<h1 align="center">B for Item Search</h1>
+<h1 align="center">B for Brahmin Item Search</h1>
 
 <p align="center"><strong>Find what each of your Fallout 76 characters is carrying.</strong><br>
 Compare inventory and stash side by side in a desktop window or a terminal.</p>
@@ -26,7 +26,7 @@ Use **Item Search** to answer questions like “Which character has my spare arm
 ## Quick start
 
 1. In Fallout 76, open your stash box and run the [Invent-O-Matic-Stash extractor](https://github.com/MsZelia/Invent-O-Matic-Stash). It writes JSON into `itemsmod.ini`.
-2. Open **B for Item Search**. Choose a folder for saved snapshots. An empty folder works, and you can also open one containing previously copied `.ini` or `.json` dumps.
+2. Open **B for Brahmin Item Search**. Choose a folder for saved snapshots. An empty folder works, and you can also open one containing previously copied `.ini` or `.json` dumps.
 3. Use **Auto-detect** to preview the Steam dump, or **Choose source file** to select it by hand. The preview shows the character, level, and freshness against the saved snapshot.
 4. Press **Refresh** to import. Repeat after extracting another character, then compare their holdings in **Inventory**.
 

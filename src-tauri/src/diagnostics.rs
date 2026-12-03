@@ -126,7 +126,7 @@ pub fn build_info() -> String {
     );
     let os = os_name();
     format!(
-        "B for Item Search {}\nRepository: {}\nGit revision: {}\nBuild: {} ({})\nCompiler: {}\nOS: {os} ({})\nWebview runtime: {webview}\nMain process resident memory: {memory}\nLibraries: {}",
+        "B for Brahmin Item Search {}\nRepository: {}\nGit revision: {}\nBuild: {} ({})\nCompiler: {}\nOS: {os} ({})\nWebview runtime: {webview}\nMain process resident memory: {memory}\nLibraries: {}",
         env!("CARGO_PKG_VERSION"),
         env!("CARGO_PKG_REPOSITORY"),
         env!("BUILD_REVISION"),

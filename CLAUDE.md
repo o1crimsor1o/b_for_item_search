@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-B for Item Search is an inventory viewer and dump importer for Windows and Linux, built with Tauri v2. It reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
+B for Brahmin Item Search is an inventory viewer and dump importer for Windows and Linux, built with Tauri v2. It reads a folder of Invent-O-Matic-Stash (Fallout 76 mod)
 dumps and shows a per-item, per-character comparison of inventory and stash. It holds no history: the newest dump for
 each character is all that counts. Branding follows the Brahmin family look defined by the sibling app `b_for_brahmin_bot` (palette, type,
 and box rules from its `src/theme.py`, emblem from `src/brand/icon.png`). Outline boxes and fields with `--box`;

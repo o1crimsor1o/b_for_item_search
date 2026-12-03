@@ -48,7 +48,7 @@ Section "Terminal app"
   Goto install_done
 
   install_failed:
-    MessageBox MB_ICONSTOP "Close B for Item Search Terminal and check that the install folder is writable."
+    MessageBox MB_ICONSTOP "Close B for Brahmin Item Search Terminal and check that the install folder is writable."
     Abort
   install_done:
 SectionEnd
@@ -65,7 +65,7 @@ Section "Uninstall"
   Goto uninstall_done
 
   uninstall_failed:
-    MessageBox MB_ICONSTOP "Close B for Item Search Terminal before uninstalling."
+    MessageBox MB_ICONSTOP "Close B for Brahmin Item Search Terminal before uninstalling."
     Abort
   uninstall_done:
 SectionEnd

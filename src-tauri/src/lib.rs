@@ -54,7 +54,7 @@ pub fn run() {
             commands::preview_source,
         ])
         .run(context)
-        .expect("failed to run B for Item Search");
+        .expect("failed to run B for Brahmin Item Search");
 }
 
 #[cfg(feature = "desktop")]
@@ -69,7 +69,7 @@ fn show_startup_error(mut context: tauri::Context<tauri::Wry>, message: String) 
             let handle = app.handle().clone();
             app.dialog()
                 .message(message)
-                .title("B for Item Search")
+                .title("B for Brahmin Item Search")
                 .kind(MessageDialogKind::Error)
                 .show(move |_| handle.exit(1));
             Ok(())
