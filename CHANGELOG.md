@@ -2,7 +2,7 @@
 
 ## 0.11.1
 
-- The app-menu, Start menu and installer icons use the shared Brahmin family badge.
+- The app-menu, Start menu and installer icons use the shared Brahmin family badge with a magnifier in the corner, and the README opens with the family banner.
 
 - The app is now called B for Brahmin Item Search, matching the rest of the Brahmin family. Windows installers keep their earlier name so existing installs update in place.
 
