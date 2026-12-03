@@ -62,8 +62,9 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
         return;
     }
 
+    let show_badge = area.width >= 52 && area.height >= 18;
     let [header, main, status, footer] = Layout::vertical([
-        Constraint::Length(4),
+        Constraint::Length(if show_badge { 5 } else { 4 }),
         Constraint::Min(5),
         Constraint::Length(2),
         Constraint::Length(2),
@@ -74,10 +75,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
         |path| format!("Folder: {}", path.display()),
     );
     frame.render_widget(
-        Paragraph::new(vec![
-            Line::from(oneline(&folder)),
-            Line::from(oneline(&app.source)),
-        ])
+        Paragraph::new(header_lines(&folder, &app.source, show_badge))
         .block(panel().title(Span::styled(
             " B for Item Search ",
             Style::default().fg(ACCENT).bold(),
@@ -241,6 +239,37 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
             hint_area,
         );
     }
+}
+
+fn header_lines(folder: &str, source: &str, show_badge: bool) -> Vec<Line<'static>> {
+    let labels = [oneline(folder), oneline(source)];
+    if !show_badge {
+        return labels.into_iter().map(Line::from).collect();
+    }
+    const ART: &str = include_str!("../../../ui/brand/brahmin-terminal-badge.txt");
+    let rows: Vec<_> = ART.lines().map(str::as_bytes).collect();
+    let color = |pixel| match pixel {
+        b'H' => Some(Color::LightMagenta),
+        b'E' => Some(Color::DarkGray),
+        b'M' => Some(Color::White),
+        b'R' => Some(Color::Magenta),
+        b'T' => Some(Color::Cyan),
+        _ => None,
+    };
+    rows.chunks_exact(2).enumerate().map(|(row, pair)| {
+        let mut spans: Vec<_> = pair[0].iter().zip(pair[1]).map(|(&top, &bottom)| {
+            match (color(top), color(bottom)) {
+                (Some(fg), Some(bg)) => Span::styled("▀", Style::default().fg(fg).bg(bg)),
+                (Some(fg), None) => Span::styled("▀", Style::default().fg(fg)),
+                (None, Some(fg)) => Span::styled("▄", Style::default().fg(fg)),
+                (None, None) => Span::raw(" "),
+            }
+        }).collect();
+        if let Some(label) = labels.get(row) {
+            spans.push(Span::raw(format!("  {label}")));
+        }
+        Line::from(spans)
+    }).collect()
 }
 
 fn menu(frame: &mut Frame<'_>, area: Rect, title: &str, labels: Vec<String>, selection: usize) {

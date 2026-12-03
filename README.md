@@ -212,3 +212,7 @@ Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the 
 [Roadmap and release checks](plan.md) · [Developer guide](CLAUDE.md) · [Synthetic fixtures](tests/fixtures/README.md) · [Man page](docs/b-for-item-search.1) · [MIT license](LICENSE)
 
 Part of the [B for Brahmin](https://github.com/o1crimsor1o/b_for_brahmin) family of Fallout 76 tools. Unaffiliated with Bethesda.
+
+## Shared branding
+
+The desktop and terminal headers use the shared pink B for Brahmin badge. The terminal keeps a text-only layout in smaller windows. Packaged icons are tracked in the [development plan](plan.md#shared-branding-status).
