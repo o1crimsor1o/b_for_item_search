@@ -16,7 +16,7 @@ Compare inventory and stash side by side in a desktop window or a terminal.</p>
 </p>
 
 > [!NOTE]
-> The working tree reports version **0.11.0**. Builds are local.
+> The working tree reports version **0.11.1**.
 > See the [verification matrix](plan.md#build-and-verification-status) for what has run and what still needs a native test.
 
 ## Which Brahmin app do I need?
@@ -33,6 +33,12 @@ Use **Item Search** to answer questions like “Which character has my spare arm
 **New** means the character is unsaved or the dump is newer. **Current** means the contents match the saved snapshot. **Older** means changed contents with an earlier timestamp. **Different** means changed contents with equal or unavailable timestamps.
 
 <p align="center"><img src="ui/brand/resting-brahmin.svg" width="100" alt=""></p>
+
+## If you cannot find a character
+
+Open the stash box on that character and run the extractor again. In Item Search, choose **Auto-detect** or pick the file yourself, then press **Refresh**. Look at the file and character name the app shows before replacing an older copy.
+
+Press **F1** for help or run `man b-for-item-search` on Linux for the full list of controls.
 
 ## Using the app
 
@@ -210,6 +216,10 @@ Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the 
 - Folder scans consider the 100 newest eligible top-level `.ini` and `.json` files, up to 32 MiB each. Refresh imports cap the extractor file at 20 MiB.
 - Desktop paths are selected through native dialogs. The webview uses an explicit command allowlist and renders dump data as text. Release builds enforce a CSP.
 - Inventory and wiki link resolution work offline. Opening a verified wiki link hands it to the browser. The local diagnostic log omits paths, names, and item contents by default.
+
+## Security check
+
+Item Search keeps your settings and inventory copies on your computer. See the [family security check](https://github.com/o1crimsor1o/b_for_brahmin_downloader/blob/development/docs/security-audit.md) for what was tested and what is still open.
 
 ## Project links
 

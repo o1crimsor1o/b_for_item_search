@@ -1,5 +1,5 @@
 Name:           b-for-item-search
-Version:        0.11.0
+Version:        0.11.1
 Release:        1%{?dist}
 Summary:        Fallout 76 inventory comparison for desktop and terminal
 License:        MIT

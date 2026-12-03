@@ -1,5 +1,7 @@
 # B for Item Search Development Plan
 
+This page records planned changes. If you want to import an inventory now, use the [quick start](README.md#quick-start).
+
 > **Status:** Active development roadmap
 >
 > **Last updated:** 2026-11-30

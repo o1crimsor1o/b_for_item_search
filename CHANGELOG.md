@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1
+
+- Item Search checks its settings file and folder before reading them.
+
+- Added simpler help for refreshing a character and checking which file the app used.
+
 ## 0.11.0
 
 ### Desktop and terminal
