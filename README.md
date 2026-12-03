@@ -19,6 +19,10 @@ Compare inventory and stash side by side in a desktop window or a terminal.</p>
 > The working tree reports version **0.11.0**. Builds are local.
 > See the [verification matrix](plan.md#build-and-verification-status) for what has run and what still needs a native test.
 
+## Which Brahmin app do I need?
+
+Use **Item Search** to answer questions like “Which character has my spare armor?” Use [B for Brahmin Manager](https://github.com/o1crimsor1o/b_for_brahmin) to choose or arrange mods, or [Publisher and Pack Installer](https://github.com/o1crimsor1o/b_for_brahmin_downloader) to share or install a mod pack.
+
 ## Quick start
 
 1. In Fallout 76, open your stash box and run the [Invent-O-Matic-Stash extractor](https://github.com/MsZelia/Invent-O-Matic-Stash). It writes JSON into `itemsmod.ini`.
