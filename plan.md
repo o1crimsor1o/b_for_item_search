@@ -367,3 +367,11 @@ The header, About, empty views, and Refresh feedback use the bundled animated br
 > **Agent instruction:** for each item below, the affected feature is deferred until the user answers. Proposing a concrete recommendation in a PR description is welcome; guessing is not.
 
 - Brahmin art style details (color palette matching existing branding, level of anthropomorphism, animation durations) — settle at the character-sheet sketch step in section 1b.
+
+## Curated pack rollout
+
+The [shared pack release plan](../b_for_brahmin_downloader/plan.md#remaining-release-work) tracks xScal compatibility, installer recovery, publisher history and cleanup, and native Steam and Xbox/Game Pass verification. Item Search’s role in this rollout is shared branding.
+
+## 0.24.0 checkpoint
+
+The shared branding rollout is committed. No application implementation is pending in this repository for the installer recovery milestone. See the [downloader checkpoint](../b_for_brahmin_downloader/plan.md#resume-from-the-0240-checkpoint).
