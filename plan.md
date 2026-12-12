@@ -6,7 +6,7 @@ This page records planned changes. If you want to import an inventory now, use t
 >
 > **Last updated:** 2026-12-11
 >
-> **Current milestone:** 0.11.0 is released. 0.11.1 (packaging targets, shared badge icons, full source documentation) is on `development`.
+> **Current milestone:** 0.11.1 (packaging targets, shared badge icons, full source documentation) is released.
 
 [Build status](#build-and-verification-status) · [Release checklist](#9-documentation-and-release-checklist) · [Next steps](#10-remaining-implementation-order)
 
