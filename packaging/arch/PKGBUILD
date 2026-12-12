@@ -1,6 +1,6 @@
 # Maintainer: o1crimsor1o
 #
-# Builds the latest main branch of the private repo over SSH, so your GitHub SSH key must be loaded.
+# Builds the latest main branch from GitHub.
 #   cd packaging/arch && makepkg -si
 # `make aur` from the repository root builds the checkout's HEAD instead.
 
@@ -17,7 +17,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'gdk-pixbuf2' 'cairo' 'libsoup3' 'dbus'
 makedepends=('git' 'rustup' 'cargo-tauri')
 provides=('b-for-item-search')
 conflicts=('b-for-item-search')
-source=("$_repo::git+ssh://git@github.com/o1crimsor1o/$_repo.git#branch=main")
+source=("$_repo::git+https://github.com/o1crimsor1o/$_repo.git#branch=main")
 sha256sums=('SKIP')
 
 pkgver() {

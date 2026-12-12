@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The Arch recipe clones over HTTPS, so building from GitHub no longer needs an SSH key.
+
 ## 0.11.1
 
 - Text pasted into a terminal prompt is limited to 16 KiB, the same as typed text. Before, pasted non-ASCII text could be up to four times longer.

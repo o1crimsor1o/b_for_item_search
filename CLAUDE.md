@@ -28,7 +28,7 @@ make win-tui            # individual Windows TUI installer
 make lint test          # formatting, Clippy (including documentation lints), and GUI/TUI-enabled unit tests
 ```
 
-`packaging/arch/PKGBUILD` (`b-for-item-search-git`) clones `main` over `git+ssh` (the repo is private) and runs:
+`packaging/arch/PKGBUILD` (`b-for-item-search-git`) clones `main` over HTTPS and runs:
 - `make TAURI_CLI=/usr/bin/cargo-tauri CARGO_ARGS=--frozen linux`
 - `cargo test --frozen --features tui`
 - `make install install-tui DESTDIR=$pkgdir PREFIX=/usr`
@@ -135,7 +135,7 @@ with a running portal and a file chooser backend. Windows continues to use nativ
 
 Work on `development`. Changes reach `main` only through PRs.
 
-Run fmt, Clippy, tests, builds, and smoke checks locally. The private repo uses a local release workflow without paid CI services.
+Run fmt, Clippy, tests, builds, and smoke checks locally. Releases use a local workflow without CI services.
 
 ### Documentation standard
 
