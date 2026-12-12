@@ -3,6 +3,14 @@
 //!
 //! The webview never supplies a filesystem path: the folder is chosen through
 //! the native dialog on the Rust side and held in [`AppState`].
+//!
+//! Loading stores one immutable [`Comparison`] under a fresh revision UUID.
+//! View and export requests must name that revision, so a request built from
+//! data the user no longer sees is rejected instead of answered with
+//! different rows. File and import work runs on Tauri's blocking thread
+//! pool. Native dialogs block inside their async command, and the small
+//! synchronous commands (`current_folder`, `current_source`,
+//! `inventory_categories`, `diagnostics`) run on the main thread.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -19,24 +27,36 @@ use crate::inventory::{
 };
 use crate::{settings, workflow};
 
+/// Desktop state shared by every command.
 pub struct AppState {
+    /// Current folder and loaded comparison.
     inventory: Mutex<InventoryState>,
+    /// Import awaiting Overwrite or Cancel. Its mutex also serializes refresh
+    /// with snapshot removal, backup, and restore within this process.
     pending: Arc<Mutex<Option<PendingImport>>>,
 }
 
+/// The folder and the comparison loaded from it.
 struct InventoryState {
+    /// Dumps folder chosen by the user, if any.
     folder: Option<PathBuf>,
+    /// Most recent successful load of `folder`; cleared when the folder changes.
     loaded: Option<LoadedInventory>,
 }
 
+/// A loaded comparison and its revision, sent to the webview with the
+/// comparison's fields flattened alongside `revision`.
 #[derive(Clone, serde::Serialize)]
 pub struct LoadedInventory {
+    /// Random UUID identifying this load.
     revision: String,
+    /// The comparison, shared with in-flight view and export requests.
     #[serde(flatten)]
     data: Arc<Comparison>,
 }
 
 impl AppState {
+    /// Creates the state with the remembered `folder` and nothing loaded.
     pub fn new(folder: Option<PathBuf>) -> Self {
         Self {
             inventory: Mutex::new(InventoryState {
@@ -47,22 +67,32 @@ impl AppState {
         }
     }
 
+    /// Locks the inventory state, recovering from a poisoned mutex because
+    /// the state stays consistent even if a holder panicked.
     fn inventory(&self) -> std::sync::MutexGuard<'_, InventoryState> {
         self.inventory
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// Returns a copy of the current folder.
     fn folder(&self) -> Option<PathBuf> {
         self.inventory().folder.clone()
     }
 
+    /// Makes `folder` current and drops the loaded comparison.
     fn set_folder(&self, folder: PathBuf) {
         let mut state = self.inventory();
         state.folder = Some(folder);
         state.loaded = None;
     }
 
+    /// Returns the loaded comparison if its revision is `revision`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a "reload" message when nothing is loaded or the revision is
+    /// stale.
     fn comparison(&self, revision: &str) -> Result<Arc<Comparison>, String> {
         self.inventory()
             .loaded
@@ -73,12 +103,21 @@ impl AppState {
     }
 }
 
+/// Returns the current folder for display.
 #[tauri::command]
 pub fn current_folder(state: State<'_, AppState>) -> Option<String> {
     state.folder().map(|folder| folder.display().to_string())
 }
 
+/// Opens the native folder picker and makes the chosen folder current.
+///
 /// Returns the newly selected folder, or `None` if the dialog was cancelled.
+/// Choosing a folder invalidates the loaded revision. Failing to remember the
+/// folder in settings is reported on stderr but does not fail the command.
+///
+/// # Errors
+///
+/// Returns a message when the picked path is unsupported or not a folder.
 #[tauri::command]
 pub async fn pick_folder(
     app: AppHandle,
@@ -101,6 +140,14 @@ pub async fn pick_folder(
     Ok(Some(folder.display().to_string()))
 }
 
+/// Loads the current folder into a new revision and returns it.
+///
+/// The result is discarded if the folder changed while loading.
+///
+/// # Errors
+///
+/// Returns a message when no folder is selected, the folder cannot be read,
+/// or it changed during the load.
 #[tauri::command]
 pub async fn load_inventory(state: State<'_, AppState>) -> Result<LoadedInventory, String> {
     let folder = state.folder().ok_or("No folder selected")?;
@@ -120,31 +167,48 @@ pub async fn load_inventory(state: State<'_, AppState>) -> Result<LoadedInventor
     Ok(loaded)
 }
 
+/// Returns the shared category catalog as `(key, label)` pairs.
 #[tauri::command]
 pub fn inventory_categories() -> &'static [(&'static str, &'static str)] {
     CATEGORIES
 }
 
+/// The projected Inventory table for one query.
 #[derive(serde::Serialize)]
 pub struct InventoryView {
+    /// Column order: the characters the query covers.
     characters: Vec<String>,
+    /// Non-empty categories in display order.
     groups: Vec<ViewGroup>,
 }
 
+/// One category of the projected table.
 #[derive(serde::Serialize)]
 struct ViewGroup {
+    /// Index into [`CATEGORIES`].
     category: usize,
+    /// Filtered quantity across the group's rows.
     quantity: u64,
+    /// Item rows in display order.
     rows: Vec<ViewRow>,
 }
 
+/// One item of the projected table.
 #[derive(serde::Serialize)]
 struct ViewRow {
+    /// Index into the loaded comparison's items.
     index: usize,
+    /// Filtered total for the row.
     total: u64,
+    /// Filtered quantity per character, in [`InventoryView::characters`] order.
     counts: Vec<u64>,
 }
 
+/// Applies `query` to the loaded comparison and returns the table.
+///
+/// # Errors
+///
+/// Returns a message when `revision` is stale or the worker fails.
 #[tauri::command]
 pub async fn view_inventory(
     state: State<'_, AppState>,
@@ -183,33 +247,55 @@ pub async fn view_inventory(
     .map_err(|err| err.to_string())
 }
 
+/// Outcome of [`refresh_inventory`], tagged by `status` (`ready` or
+/// `confirm`).
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum RefreshResult {
+    /// The refresh finished or was cancelled.
     Ready {
+        /// Message to show, if any.
         notice: Option<String>,
+        /// Source that was used, when one was found.
         source: Option<String>,
     },
+    /// The import replaces a saved snapshot and awaits Overwrite or Cancel.
     Confirm {
+        /// Confirmation token to send back with the user's choice.
         id: String,
+        /// Description of the replacement.
         message: String,
+        /// Source being imported.
         source: String,
     },
 }
 
+/// An import held until the user answers its confirmation.
 struct PendingImport {
+    /// Token that the confirmation must echo.
     id: String,
+    /// Folder the import targets; a different current folder expires it.
     folder: PathBuf,
+    /// The prepared dump, imported as read.
     dump: Box<crate::import::Prepared>,
+    /// Source path, reported back on completion.
     source: PathBuf,
+    /// Destination revision the confirmation applies to.
     revision: String,
 }
 
+/// Returns the manual source for display, or `None` in Auto-detect mode.
 #[tauri::command]
 pub fn current_source() -> Option<String> {
     settings::load_source().map(|path| path.display().to_string())
 }
 
+/// Chooses a manual source with the native file picker, or with `clear`
+/// returns to Auto-detect. Returns the new manual source, or `None`.
+///
+/// # Errors
+///
+/// Returns a message when the path is unsupported or settings cannot be saved.
 #[tauri::command]
 pub async fn pick_source(app: AppHandle, clear: bool) -> Result<Option<String>, String> {
     if clear {
@@ -229,6 +315,17 @@ pub async fn pick_source(app: AppHandle, clear: bool) -> Result<Option<String>, 
     Ok(Some(source.display().to_string()))
 }
 
+/// Runs Refresh, or answers a pending confirmation.
+///
+/// Without `confirmation`, discards any pending import, selects a source,
+/// and imports it, possibly returning [`RefreshResult::Confirm`]. With
+/// `confirmation`, the matching pending import is either cancelled (`cancel`)
+/// or applied against its recorded destination revision.
+///
+/// # Errors
+///
+/// Returns a message when no folder is selected, the confirmation expired,
+/// source selection fails, or the import fails.
 #[tauri::command]
 pub async fn refresh_inventory(
     state: State<'_, AppState>,
@@ -306,6 +403,11 @@ pub async fn refresh_inventory(
     .map_err(|err| err.to_string())?
 }
 
+/// Opens a catalogued Fallout Wiki article in the default browser.
+///
+/// # Errors
+///
+/// Returns a message when the page is not catalogued or the browser fails.
 #[tauri::command]
 pub async fn open_wiki_page(page: u32) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || crate::wiki::open(page))
@@ -313,6 +415,11 @@ pub async fn open_wiki_page(page: u32) -> Result<(), String> {
         .map_err(|error| error.to_string())?
 }
 
+/// Returns the stored thumbnail for an item as a `data:` URL, or `None`.
+///
+/// # Errors
+///
+/// Returns a message when the name is invalid or the thumbnail is unreadable.
 #[tauri::command]
 pub async fn item_image(item_type: ItemType, name: String) -> Result<Option<String>, String> {
     let path = crate::item_images::path(item_type, &name)?;
@@ -321,14 +428,28 @@ pub async fn item_image(item_type: ItemType, name: String) -> Result<Option<Stri
         .map_err(|err| err.to_string())?
 }
 
+/// Outcome of [`change_item_image`], tagged by `status`.
 #[derive(serde::Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum ImageChange {
+    /// The user closed the picker.
     Cancelled,
-    Saved { image: String },
+    /// A new thumbnail was stored.
+    Saved {
+        /// The thumbnail as a `data:` URL.
+        image: String,
+    },
+    /// The thumbnail was deleted.
     Removed,
 }
 
+/// Replaces an item's thumbnail with an image chosen in the native picker,
+/// or with `remove` deletes it.
+///
+/// # Errors
+///
+/// Returns a message when the name, image, or image folder is invalid or
+/// the file operation fails.
 #[tauri::command]
 pub async fn change_item_image(
     app: AppHandle,
@@ -363,12 +484,26 @@ pub async fn change_item_image(
     .map_err(|err| err.to_string())?
 }
 
+/// Where an export was written.
 #[derive(serde::Serialize)]
 pub struct SavedExport {
+    /// Destination chosen by the user.
     path: String,
+    /// Number of exported item rows.
     rows: usize,
 }
 
+/// Exports the rows matching `query`, optionally narrowed to the item
+/// indices in `selection`, to a destination chosen in the native save dialog.
+///
+/// The content is built before the dialog opens, so an empty result fails
+/// without prompting. The file is written atomically. Returns `None` when
+/// the dialog is cancelled.
+///
+/// # Errors
+///
+/// Returns a message when `revision` is stale, nothing matches, encoding
+/// fails, or the file cannot be written.
 #[tauri::command]
 pub async fn save_export(
     app: AppHandle,
@@ -441,6 +576,13 @@ pub async fn save_export(
     .map_err(|err| err.to_string())?
 }
 
+/// Removes an imported snapshot after re-verifying its identity; see
+/// [`workflow::remove`]. Clears any pending import on success.
+///
+/// # Errors
+///
+/// Returns a message when no folder is selected or removal is refused or
+/// fails.
 #[tauri::command]
 pub async fn remove_snapshot(
     state: State<'_, AppState>,
@@ -461,6 +603,12 @@ pub async fn remove_snapshot(
     .map_err(|err| err.to_string())?
 }
 
+/// Backs up the current folder's snapshots to a file chosen in the native
+/// save dialog and returns how many were saved, or `None` when cancelled.
+///
+/// # Errors
+///
+/// Returns a message when no folder is selected or the backup fails.
 #[tauri::command]
 pub async fn backup_snapshots(
     app: AppHandle,
@@ -487,6 +635,15 @@ pub async fn backup_snapshots(
     .map_err(|err| err.to_string())?
 }
 
+/// Restores a backup chosen in the native picker into a new folder under a
+/// chosen parent, then makes that folder current and remembers it.
+///
+/// Returns the restored folder, or `None` when either dialog is cancelled.
+/// Failing to remember the folder is logged but does not fail the command.
+///
+/// # Errors
+///
+/// Returns a message when a path is unsupported or the restore fails.
 #[tauri::command]
 pub async fn restore_snapshots(
     app: AppHandle,
@@ -529,14 +686,24 @@ pub async fn restore_snapshots(
     Ok(Some(path.display().to_string()))
 }
 
+/// Diagnostics shown in the About dialog.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiagnosticSettings {
+    /// Whether verbose import logging is enabled.
     verbose_import: bool,
+    /// Contents of both log segments.
     log: String,
+    /// Build report; see [`crate::diagnostics::build_info`].
     build_info: String,
 }
 
+/// Returns diagnostics, first setting verbose import logging when `verbose`
+/// is given.
+///
+/// # Errors
+///
+/// Returns a message when the preference cannot be saved.
 #[tauri::command]
 pub fn diagnostics(verbose: Option<bool>) -> Result<DiagnosticSettings, String> {
     if let Some(enabled) = verbose {
@@ -549,6 +716,12 @@ pub fn diagnostics(verbose: Option<bool>) -> Result<DiagnosticSettings, String> 
     })
 }
 
+/// Returns the system report, which includes the install path; requested
+/// only by an explicit user action.
+///
+/// # Errors
+///
+/// Returns a message when the worker fails.
 #[tauri::command]
 pub async fn system_info() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(crate::diagnostics::system_info)
@@ -556,6 +729,13 @@ pub async fn system_info() -> Result<String, String> {
         .map_err(|err| err.to_string())
 }
 
+/// Reports what Auto-detect would import without writing a snapshot; see
+/// [`workflow::preview`].
+///
+/// # Errors
+///
+/// Returns a message when every candidate is invalid or the folder cannot
+/// be read.
 #[tauri::command]
 pub async fn preview_source(
     state: State<'_, AppState>,
@@ -566,10 +746,12 @@ pub async fn preview_source(
         .map_err(|err| err.to_string())?
 }
 
+/// Unit tests for desktop revision handling.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Guards revision serialization and invalidation on a folder change.
     #[test]
     fn desktop_revision_serializes_and_is_invalidated_when_the_folder_changes() {
         let state = AppState::new(Some(PathBuf::from("first")));

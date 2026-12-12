@@ -1,3 +1,16 @@
+//! Refresh import: validates one extractor dump and saves it as a managed
+//! snapshot in the dumps folder.
+//!
+//! Import runs in two phases. [`prepare`] reads the source read-only, waits
+//! briefly to make sure the extractor is not still writing, and validates the
+//! JSON under strict limits. [`apply`] then decides whether the snapshot is
+//! unchanged, needs the user's confirmation, or can be written, and writes it
+//! atomically as `<Character>.ini` with `_inventoryViewerImport` metadata.
+//!
+//! The module also provides the link-refusing file helpers ([`open_regular`],
+//! [`regular`], [`directory`]) the rest of the crate uses for every untrusted
+//! path.
+
 use std::fs::{self, File, Metadata, OpenOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -6,16 +19,28 @@ use std::time::{Duration, UNIX_EPOCH};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+/// Largest source dump accepted (20 MiB).
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
+/// Longest sanitized character filename stem, in bytes.
 const MAX_NAME_BYTES: usize = 64;
+/// Deepest JSON nesting accepted.
 const MAX_DEPTH: usize = 64;
+/// Longest JSON string or object key accepted (16 KiB).
 const MAX_STRING_BYTES: usize = 16 * 1024;
+/// Most entries in any single JSON array.
 const MAX_ARRAY_LEN: usize = 100_000;
+/// Most items across a character's inventory and stash combined.
 const MAX_ITEMS: usize = 200_000;
+/// Largest count, level, or weight accepted; matches the game's `i32` range.
 const MAX_COUNT: u64 = i32::MAX as u64;
+/// How long [`prepare`] waits after reading before re-checking the source,
+/// to catch an extractor that is still writing.
 const STABILITY_DELAY: Duration = Duration::from_millis(100);
+/// Top-level key of the metadata added to saved snapshots. The historical
+/// name is kept so existing snapshots stay recognized.
 pub const IMPORT_METADATA: &str = "_inventoryViewerImport";
 
+/// Returns the lowercase hexadecimal SHA-256 digest of `bytes`.
 pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
 
@@ -26,18 +51,31 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
+/// Result whose error is a user-facing message.
 type Result<T> = std::result::Result<T, String>;
 
+/// A validated source dump, ready for [`apply`].
 pub struct Prepared {
+    /// Character name exactly as written in the dump.
     pub name: String,
+    /// Character level.
     pub level: u64,
+    /// Path the dump was read from, recorded in the snapshot metadata.
     source: PathBuf,
+    /// Size and modification time of the source when it was read.
     stamp: Value,
+    /// SHA-256 of the source bytes.
     hash: String,
+    /// Parsed dump document.
     value: Value,
+    /// Whether both inventories are empty.
     empty: bool,
 }
 
+/// Returns whether `meta` describes a regular file that is not a link.
+///
+/// On Windows, any reparse point (`FILE_ATTRIBUTE_REPARSE_POINT`, `0x400`)
+/// is rejected as well.
 pub(crate) fn regular(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -49,6 +87,16 @@ pub(crate) fn regular(meta: &Metadata) -> bool {
     meta.is_file()
 }
 
+/// Opens `path` read-only without following links and checks the opened
+/// handle is a regular file.
+///
+/// Uses `O_NOFOLLOW | O_NONBLOCK` on Unix (the latter so a FIFO cannot block
+/// the open) and `FILE_FLAG_OPEN_REPARSE_POINT` on Windows.
+///
+/// # Errors
+///
+/// Returns a message when the open fails or the target is not a regular
+/// file.
 pub(crate) fn open_regular(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.read(true);
@@ -69,6 +117,7 @@ pub(crate) fn open_regular(path: &Path) -> Result<File> {
     Ok(file)
 }
 
+/// Returns whether `meta` describes a real directory, not a link or reparse point.
 pub(crate) fn directory(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -80,6 +129,8 @@ pub(crate) fn directory(meta: &Metadata) -> bool {
     meta.is_dir() && !meta.file_type().is_symlink()
 }
 
+/// Returns `{size, mtime}` for `meta`, with `mtime` as a nanosecond string
+/// (or `null` when unavailable), used to detect file changes.
 pub(crate) fn fingerprint(meta: &Metadata) -> Value {
     json!({
         "size": meta.len(),
@@ -89,6 +140,15 @@ pub(crate) fn fingerprint(meta: &Metadata) -> Value {
     })
 }
 
+/// Turns a character name into a filename stem that is valid on Windows
+/// and Linux.
+///
+/// Removes control and reserved path characters, trims trailing dots and
+/// spaces, and prefixes `_` to Windows device names such as `CON` or `COM1`.
+///
+/// # Errors
+///
+/// Returns a message when the result is empty or longer than 64 bytes.
 pub fn sanitize(name: &str) -> Result<String> {
     let mut stem: String = name
         .chars()
@@ -121,6 +181,18 @@ pub fn sanitize(name: &str) -> Result<String> {
     Ok(stem)
 }
 
+/// Strictly validates an extractor dump and returns
+/// `(character_name, level, is_empty)`.
+///
+/// Requires the extractor's `modName`, a numeric version, exactly one
+/// character whose `CharacterInfoData.name` matches its key, a level in
+/// range, and well-typed item fields within [`MAX_COUNT`] and [`MAX_ITEMS`].
+/// This is stricter than the lenient display parser in
+/// [`crate::inventory::model`], because only valid dumps become snapshots.
+///
+/// # Errors
+///
+/// Returns a message naming the first violated rule.
 pub(crate) fn validate(value: &Value) -> Result<(String, u64, bool)> {
     if value["modName"] != "Invent-O-Matic-Extractor" || !value["version"].is_number() {
         return Err("Expected an Invent-O-Matic-Extractor dump with a numeric version".into());
@@ -177,9 +249,17 @@ pub(crate) fn validate(value: &Value) -> Result<(String, u64, bool)> {
     Ok((name.clone(), level, count == 0))
 }
 
+/// Parses JSON while enforcing [`MAX_DEPTH`], [`MAX_STRING_BYTES`], and
+/// [`MAX_ARRAY_LEN`], and rejecting duplicate object keys, so a hostile dump
+/// cannot exhaust memory or hide a second value behind a repeated key.
+///
+/// # Errors
+///
+/// Returns the JSON error, including which limit was exceeded.
 pub(crate) fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
     use serde::de::{DeserializeSeed, Error, MapAccess, SeqAccess, Visitor};
 
+    /// Deserialization seed that carries the current nesting depth.
     struct Json(usize);
     impl<'de> DeserializeSeed<'de> for Json {
         type Value = Value;
@@ -252,10 +332,27 @@ pub(crate) fn parse(bytes: &[u8]) -> serde_json::Result<Value> {
     Ok(value)
 }
 
+/// Reads and validates the dump at `path`; see [`prepare_with_stability_check`].
+///
+/// # Errors
+///
+/// Returns a message when the source is unsafe, too large, still changing,
+/// or invalid.
 pub fn prepare(path: &Path) -> Result<Prepared> {
     prepare_with_stability_check(path, || std::thread::sleep(STABILITY_DELAY))
 }
 
+/// Reads the dump at `path`, calls `wait`, and confirms the file did not
+/// change before parsing and validating it.
+///
+/// The source must be a regular file of at most [`MAX_BYTES`], and its
+/// fingerprint must match before opening, after opening, and after `wait`.
+/// Tests inject `wait` to simulate a concurrent write.
+///
+/// # Errors
+///
+/// Returns a message when the source is unsafe, too large, changed while
+/// being read, or is not a valid dump.
 fn prepare_with_stability_check(path: &Path, wait: impl FnOnce()) -> Result<Prepared> {
     let before = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     if !regular(&before) {
@@ -292,6 +389,11 @@ fn prepare_with_stability_check(path: &Path, wait: impl FnOnce()) -> Result<Prep
     })
 }
 
+/// Returns whether a snapshot in `records` was imported from `source` and
+/// the source still has the fingerprint recorded then.
+///
+/// Restored snapshots never match, because their recorded source may belong
+/// to another machine. A source without a modification time never matches.
 pub fn source_is_unchanged(records: &[crate::inventory::LoadedDump], source: &Path) -> bool {
     let Ok(meta) = fs::symlink_metadata(source) else {
         return false;
@@ -315,6 +417,13 @@ pub fn source_is_unchanged(records: &[crate::inventory::LoadedDump], source: &Pa
     })
 }
 
+/// Compares a prepared dump with the saved snapshot for the same character
+/// without writing anything.
+///
+/// Returns `"new"` when there is no saved copy or the source is newer,
+/// `"current"` when the contents match, `"old"` when the source is older,
+/// and `"different"` when neither timestamp settles it. Among several saved
+/// copies, an app-imported one wins, then the newest.
 pub fn preview_status(
     dump: &Prepared,
     folder: Option<&Path>,
@@ -372,12 +481,38 @@ pub fn preview_status(
     }
 }
 
+/// Result of [`apply`].
 pub enum Import {
+    /// The saved snapshot already has these contents; nothing was written.
     Unchanged,
-    Confirm { revision: String, message: String },
+    /// Replacing the saved snapshot needs the user's approval.
+    Confirm {
+        /// Destination state to pass back to [`apply`] to perform the
+        /// replacement; rejected if the destination has changed since.
+        revision: String,
+        /// User-facing description of the replacement.
+        message: String,
+    },
+    /// The snapshot was written; holds a user-facing confirmation message.
     Saved(String),
 }
 
+/// Saves `dump` as `<sanitized name>.ini` in `folder`.
+///
+/// An existing file whose name matches case-insensitively is replaced in
+/// place. A refresh from the same source with the same character name is
+/// silent unless the incoming dump is empty; any other replacement returns
+/// [`Import::Confirm`]. With `expected` set, the write proceeds only if the
+/// destination still matches that revision. The record ID of a replaced
+/// snapshot is kept; otherwise a new UUID is assigned. The final write is
+/// atomic and fails if the destination changed during the import.
+///
+/// # Errors
+///
+/// Returns a message when the folder or destination is unsafe, the source
+/// and destination are the same file, the destination holds several
+/// characters or is not a character dump, the revision no longer matches,
+/// or the write fails.
 pub fn apply(folder: &Path, dump: &Prepared, expected: Option<&str>) -> Result<Import> {
     let folder_meta = fs::symlink_metadata(folder).map_err(|e| e.to_string())?;
     if !directory(&folder_meta) {
@@ -548,10 +683,12 @@ pub fn apply(folder: &Path, dump: &Prepared, expected: Option<&str>) -> Result<I
     )))
 }
 
+/// Unit tests for source validation and snapshot import.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Guards that every bundled fixture validates and only the empty one is empty.
     #[test]
     fn fixtures_validate() {
         for n in 1..=5 {
@@ -561,6 +698,7 @@ mod tests {
         }
     }
 
+    /// Guards the unchanged skip and that a case-only rename needs confirmation.
     #[test]
     fn import_replaces_only_an_approved_snapshot() {
         let root = tempfile::tempdir().unwrap();
@@ -602,6 +740,8 @@ mod tests {
         assert_eq!(comparison.characters[0].name, "aster");
     }
 
+    /// Guards rejection of partial dumps, silent same-source updates, and that
+    /// other characters' snapshots stay untouched.
     #[test]
     fn refresh_saves_complete_dumps_and_keeps_other_characters() {
         let root = tempfile::tempdir().unwrap();
@@ -658,6 +798,7 @@ mod tests {
         assert_eq!(fs::read(&other_path).unwrap(), other_saved);
     }
 
+    /// Guards detection of a source rewritten during the stability wait.
     #[test]
     fn changing_source_is_rejected_after_reading() {
         let root = tempfile::tempdir().unwrap();
@@ -670,6 +811,7 @@ mod tests {
         assert!(error.contains("Dump changed while reading"));
     }
 
+    /// Guards refusal of linked sources, folders, and destination files.
     #[cfg(unix)]
     #[test]
     fn linked_sources_and_destinations_are_rejected() {
@@ -697,6 +839,7 @@ mod tests {
         assert_eq!(fs::read(&source).unwrap(), bytes);
     }
 
+    /// Guards every preview status and that preview writes nothing.
     #[test]
     fn preview_distinguishes_new_current_and_older_dumps_without_writing() {
         let root = tempfile::tempdir().unwrap();
@@ -739,6 +882,7 @@ mod tests {
         assert_eq!(saved.characters[0].level, Some(22));
     }
 
+    /// Guards that an empty dump from the same source still needs confirmation.
     #[test]
     fn empty_dump_needs_approval_before_replacing_items() {
         let root = tempfile::tempdir().unwrap();
@@ -772,6 +916,7 @@ mod tests {
         assert!(prepare(&target).unwrap().empty);
     }
 
+    /// Guards that a non-dump file with the target name is never overwritten.
     #[test]
     fn import_preserves_non_dump_files() {
         let folder = tempfile::tempdir().unwrap();
@@ -786,6 +931,7 @@ mod tests {
         assert_eq!(fs::read(target).unwrap(), config);
     }
 
+    /// Guards rejection of duplicate keys, truncated JSON, and excess nesting.
     #[test]
     fn malformed_and_ambiguous_json_are_rejected() {
         assert!(parse(br#"{"level":1,"level":2}"#).is_err());
@@ -793,6 +939,7 @@ mod tests {
         assert!(parse(&[b'['; MAX_DEPTH + 1]).is_err());
     }
 
+    /// Guards the exact boundaries of the depth, string, and array limits.
     #[test]
     fn json_limits_accept_the_boundary_and_reject_one_over() {
         for (limit, make_json, error) in [
@@ -818,10 +965,12 @@ mod tests {
         }
     }
 
+    /// Builds a JSON value nested exactly `depth` levels deep.
     fn nested_json(depth: usize) -> String {
         format!("{}null{}", "[".repeat(depth - 1), "]".repeat(depth - 1))
     }
 
+    /// Guards that item counts must be integers within [`MAX_COUNT`].
     #[test]
     fn fixture_item_count_must_be_an_integer_in_range() {
         let mut value = parse(include_bytes!("../../tests/fixtures/test1.json")).unwrap();
@@ -837,6 +986,7 @@ mod tests {
         }
     }
 
+    /// Guards that [`MAX_ITEMS`] counts inventory and stash together.
     #[test]
     fn total_item_limit_counts_both_inventories() {
         let mut value = parse(include_bytes!("../../tests/fixtures/test1.json")).unwrap();
@@ -852,6 +1002,7 @@ mod tests {
         assert_eq!(validate(&value).unwrap_err(), "Dump exceeds 200,000 items");
     }
 
+    /// Guards the exact boundary of the source size limit.
     #[test]
     fn source_size_limit_accepts_a_valid_dump_at_the_boundary() {
         let root = tempfile::tempdir().unwrap();
@@ -866,6 +1017,7 @@ mod tests {
         assert_eq!(prepare(&source).err().unwrap(), "Dump exceeds 20 MiB");
     }
 
+    /// Guards device-name escaping, path stripping, and the filename length limit.
     #[test]
     fn filenames_are_portable() {
         assert_eq!(sanitize("CON.txt").unwrap(), "_CON.txt");

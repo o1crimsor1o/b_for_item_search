@@ -1,3 +1,9 @@
+b-for-item-search (0.11.1+local1) unstable; urgency=medium
+
+  * Use the shared Brahmin family name and icons.
+
+ -- o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com>  Thu, 03 Dec 2026 15:00:00 -0500
+
 b-for-item-search (0.11.0+local1) unstable; urgency=medium
 
   * Share the Brahmin family look and add the terminal client and exports.

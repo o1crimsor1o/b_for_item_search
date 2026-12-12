@@ -1,3 +1,8 @@
+//! Unit tests for folder scanning and comparison building.
+//!
+//! Most tests write synthetic dumps into a temporary folder, with explicit
+//! modification times where ordering matters.
+
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::Path;
@@ -9,6 +14,8 @@ use tempfile::TempDir;
 use super::types::ItemType;
 use super::*;
 
+/// Writes `body` as JSON to `dir/file` and backdates its modification time by
+/// `age_secs`.
 fn write_dump(dir: &Path, file: &str, body: &serde_json::Value, age_secs: u64) {
     let path = dir.join(file);
     fs::write(&path, serde_json::to_vec(body).unwrap()).unwrap();
@@ -21,6 +28,7 @@ fn write_dump(dir: &Path, file: &str, body: &serde_json::Value, age_secs: u64) {
         .unwrap();
 }
 
+/// Builds a one-character dump in the shape the mod writes.
 fn dump(
     character: &str,
     level: u64,
@@ -41,6 +49,7 @@ fn dump(
     })
 }
 
+/// Returns the row named `name`, panicking with the name when it is missing.
 fn row<'a>(comparison: &'a Comparison, name: &str) -> &'a ItemRow {
     comparison
         .items
@@ -49,6 +58,7 @@ fn row<'a>(comparison: &'a Comparison, name: &str) -> &'a ItemRow {
         .unwrap_or_else(|| panic!("no row named {name}"))
 }
 
+/// Guards per-character inventory and stash totals for a shared item.
 #[test]
 fn merges_counts_across_characters_and_locations() {
     let dir = TempDir::new().unwrap();
@@ -105,6 +115,7 @@ fn merges_counts_across_characters_and_locations() {
     );
 }
 
+/// Guards that the newer of two raw dumps for one character is used.
 #[test]
 fn newest_dump_wins_for_the_same_character() {
     let dir = TempDir::new().unwrap();
@@ -140,6 +151,7 @@ fn newest_dump_wins_for_the_same_character() {
     assert_eq!(names, ["New Item"]);
 }
 
+/// Guards that different legendary rolls of one item are not merged.
 #[test]
 fn legendary_rolls_stay_on_separate_rows() {
     let legendary = |stars: u64, desc: &str| {
@@ -187,6 +199,7 @@ fn legendary_rolls_stay_on_separate_rows() {
     assert!(plain.effects.is_empty());
 }
 
+/// Guards conversion of a `¬` name prefix into a star count.
 #[test]
 fn legendary_mod_star_markers_become_stars() {
     let dir = TempDir::new().unwrap();
@@ -211,6 +224,7 @@ fn legendary_mod_star_markers_become_stars() {
     assert_eq!(bullys.total, 2);
 }
 
+/// Guards that JSON in `.ini` files is accepted.
 #[test]
 fn ini_files_written_by_the_mod_are_loaded() {
     let dir = TempDir::new().unwrap();
@@ -227,6 +241,7 @@ fn ini_files_written_by_the_mod_are_loaded() {
     assert_eq!(comparison.characters[0].file, "itemsmod.INI");
 }
 
+/// Guards lenient parsing of mistyped scalars and malformed entries.
 #[test]
 fn lenient_field_types_do_not_reject_the_file() {
     let dir = TempDir::new().unwrap();
@@ -263,6 +278,8 @@ fn lenient_field_types_do_not_reject_the_file() {
     assert_eq!(mystery.total, 1, "unparseable count defaults to 1");
 }
 
+/// Guards that malformed or non-dump JSON becomes a warning, other extensions
+/// and folders are ignored silently, and valid dumps still load.
 #[test]
 fn bad_files_become_warnings_and_good_files_still_load() {
     let dir = TempDir::new().unwrap();
@@ -291,6 +308,7 @@ fn bad_files_become_warnings_and_good_files_still_load() {
         .any(|w| w.starts_with("other.json")));
 }
 
+/// Guards the per-file size cap.
 #[test]
 fn oversized_files_are_skipped() {
     let dir = TempDir::new().unwrap();
@@ -312,6 +330,7 @@ fn oversized_files_are_skipped() {
     assert!(comparison.warnings[0].contains("larger than"));
 }
 
+/// Guards the file-count cap and that it keeps the newest files.
 #[test]
 fn file_count_is_capped_keeping_the_newest() {
     let dir = TempDir::new().unwrap();
@@ -339,6 +358,7 @@ fn file_count_is_capped_keeping_the_newest() {
     assert_eq!(comparison.warnings.len(), 1);
 }
 
+/// Guards that symlinked dumps are skipped with a warning.
 #[cfg(unix)]
 #[test]
 fn symlinks_are_not_followed() {
@@ -363,6 +383,7 @@ fn symlinks_are_not_followed() {
     assert!(comparison.warnings[0].starts_with("link.json"));
 }
 
+/// Guards that an unlistable folder is an error rather than an empty result.
 #[test]
 fn missing_folder_is_an_error() {
     let dir = TempDir::new().unwrap();

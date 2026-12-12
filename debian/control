@@ -1,5 +1,5 @@
 Source: b-for-item-search
-Section: games
+Section: utils
 Priority: optional
 Maintainer: o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com>
 Build-Depends:

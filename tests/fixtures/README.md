@@ -1,5 +1,7 @@
 # Synthetic Invent-O-Matic fixtures
 
+These are pretend inventories for trying the app. Keep them in a temporary folder so you can tell them apart from your real characters.
+
 These dumps use fictional characters and items. Counts are raw entries across player inventory and stash, before grouping or summing item quantities.
 
 | Fixture | Character | Level | Weapons | Armor | Aid |

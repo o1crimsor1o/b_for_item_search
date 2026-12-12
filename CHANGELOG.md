@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.1
+
+- Text pasted into a terminal prompt is limited to 16 KiB, the same as typed text. Before, pasted non-ASCII text could be up to four times longer.
+
+- Every Rust module, function, type and test, and every function in the desktop script, now carries documentation. `make lint` fails when any is missing. The README, man page and F1 help list `Ctrl+R`, the Legendary only filter, sorting by a character's quantity, and where thumbnails and the diagnostic log are kept.
+
+- `make deb`, `make rpm` and `make aur` build Debian, Fedora and Arch packages of the committed checkout into `dist/`. The Debian and Fedora package versions now match the app, the Debian package is in the `utils` section, and `man b-for-item-search-gui` and `man b-for-item-search-tui` open the manual.
+
+- The app-menu, Start menu and installer icons use the shared Brahmin family badge with a magnifier in the corner, and the README opens with the family banner.
+
+- The app is now called B for Brahmin Item Search, matching the rest of the Brahmin family. Windows installers keep their earlier name so existing installs update in place.
+
+- Backup refuses to run when it would leave snapshots out, and names the files it could not include.
+
+- Item Search checks its settings file and folder before reading them.
+
+- Added simpler help for refreshing a character and checking which file the app used.
+
 ## 0.11.0
 
 ### Desktop and terminal

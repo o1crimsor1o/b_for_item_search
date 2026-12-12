@@ -1,5 +1,19 @@
+//! Steam discovery for the Fallout 76 extractor output.
+//!
+//! Finds Steam roots for the current platform (native, Flatpak, and Snap on
+//! Linux; the registry and the default install path on Windows), expands each
+//! root into its library folders, and keeps libraries that contain
+//! `Fallout76.exe`. Invent-O-Matic-Stash writes `itemsmod.ini` either under
+//! `Data/` or next to the executable; both locations become refresh candidates.
+
 use std::path::{Path, PathBuf};
 
+/// Returns `root` followed by every extra library folder listed in its
+/// `steamapps/libraryfolders.vdf`.
+///
+/// Understands both the legacy flat layout (`"1" "path"`) and the modern
+/// nested layout (`"path" "..."`). Relative and duplicate paths are dropped.
+/// A missing or unreadable file yields only `root`.
 fn libraries(root: &Path) -> Vec<PathBuf> {
     let mut result = vec![root.to_owned()];
     if let Ok(text) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
@@ -19,6 +33,8 @@ fn libraries(root: &Path) -> Vec<PathBuf> {
     result
 }
 
+/// Returns the conventional Steam roots under `$HOME`, including the Flatpak
+/// and Snap sandboxes. Paths are not checked for existence here.
 #[cfg(target_os = "linux")]
 fn roots() -> Vec<PathBuf> {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
@@ -36,6 +52,11 @@ fn roots() -> Vec<PathBuf> {
     .to_vec()
 }
 
+/// Returns the Steam root recorded in `HKCU\Software\Valve\Steam\SteamPath`,
+/// followed by the default `C:\Program Files (x86)\Steam`.
+///
+/// Queries the registry through `reg.exe` with `CREATE_NO_WINDOW`
+/// (`0x08000000`) so no console window flashes in the GUI build.
 #[cfg(windows)]
 fn roots() -> Vec<PathBuf> {
     use std::os::windows::process::CommandExt;
@@ -56,11 +77,17 @@ fn roots() -> Vec<PathBuf> {
     roots
 }
 
+/// Steam discovery is unsupported on other platforms.
 #[cfg(not(any(windows, target_os = "linux")))]
 fn roots() -> Vec<PathBuf> {
     Vec::new()
 }
 
+/// Yields every Fallout 76 installation as `(flavor, install_dir)`.
+///
+/// `flavor` labels how Steam was installed (`Windows`, `Native`, `Flatpak`,
+/// or `Snap`) for diagnostics. Only directories containing `Fallout76.exe`
+/// are yielded, in root and library priority order.
 fn installations() -> impl Iterator<Item = (&'static str, PathBuf)> {
     roots()
         .into_iter()
@@ -84,10 +111,18 @@ fn installations() -> impl Iterator<Item = (&'static str, PathBuf)> {
         .filter(|(_, install)| install.join("Fallout76.exe").is_file())
 }
 
+/// Returns the highest-priority Fallout 76 installation, if any.
 pub fn detected_installation() -> Option<(&'static str, PathBuf)> {
     installations().next()
 }
 
+/// Returns the existing `itemsmod.ini` paths for every installation, in the
+/// order Refresh should try them.
+///
+/// Within one installation the newer file comes first; on a tie or when a
+/// timestamp is unavailable, `Data/itemsmod.ini` wins. Existence and
+/// timestamps come from `symlink_metadata`, so a link is judged by itself,
+/// not by its target.
 pub fn candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     for (_, install) in installations() {
@@ -108,10 +143,12 @@ pub fn candidates() -> Vec<PathBuf> {
     paths
 }
 
+/// Unit tests for Steam library discovery.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Guards parsing of both the legacy and nested `libraryfolders.vdf` layouts.
     #[test]
     fn reads_both_library_layouts() {
         let steam = tempfile::tempdir().unwrap();

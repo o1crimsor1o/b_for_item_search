@@ -1,3 +1,18 @@
+//! B for Brahmin Item Search: an inventory viewer and dump importer for
+//! Invent-O-Matic-Stash (Fallout 76) dumps.
+//!
+//! The crate builds two clients over shared logic:
+//!
+//! - the desktop GUI (`desktop` feature), a Tauri webview whose IPC surface
+//!   is the `commands` module and whose frontend lives in `ui/`;
+//! - the terminal UI (`tui` feature), the `tui` module, built without a
+//!   webview.
+//!
+//! [`inventory`] holds the Tauri-free parsing, comparison, view, and export
+//! logic. The private modules handle refresh import, snapshots, settings,
+//! Steam discovery, diagnostics, and Fallout Wiki links. Both clients take
+//! the same single-instance lock before opening any inventory.
+
 #[cfg(feature = "desktop")]
 mod commands;
 mod diagnostics;
@@ -16,6 +31,14 @@ mod workflow;
 #[cfg(feature = "desktop")]
 use tauri::Manager;
 
+/// Runs the desktop app until its window closes.
+///
+/// Takes the single-instance lock first and shows a native error dialog
+/// instead of the main window if another client already holds it.
+///
+/// # Panics
+///
+/// Panics if Tauri fails to start the event loop.
 #[cfg(feature = "desktop")]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -54,9 +77,11 @@ pub fn run() {
             commands::preview_source,
         ])
         .run(context)
-        .expect("failed to run B for Item Search");
+        .expect("failed to run B for Brahmin Item Search");
 }
 
+/// Shows `message` in a native error dialog without opening the main window,
+/// then exits with status 1 when the dialog closes.
 #[cfg(feature = "desktop")]
 fn show_startup_error(mut context: tauri::Context<tauri::Wry>, message: String) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -69,7 +94,7 @@ fn show_startup_error(mut context: tauri::Context<tauri::Wry>, message: String) 
             let handle = app.handle().clone();
             app.dialog()
                 .message(message)
-                .title("B for Item Search")
+                .title("B for Brahmin Item Search")
                 .kind(MessageDialogKind::Error)
                 .show(move |_| handle.exit(1));
             Ok(())

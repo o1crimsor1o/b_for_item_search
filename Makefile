@@ -1,4 +1,4 @@
-# B for Item Search
+# B for Brahmin Item Search
 #
 #   make                    build both Linux binaries and both Windows installers
 #   make linux              build the Linux GUI and TUI
@@ -8,6 +8,7 @@
 #   make win-gui            build the Windows GUI installer
 #   make win-tui            build the Windows TUI installer
 #   make install install-tui  install both prebuilt Linux clients under PREFIX
+#   make deb / rpm / aur    build a Debian, Fedora or Arch package of the committed HEAD into dist/
 #
 # Build as your user first. Install targets only copy current build outputs.
 
@@ -30,7 +31,7 @@ MANPAGE  := docs/$(APP).1
 DESKTOP  := packaging/linux/$(GUI).desktop
 ICONS    := 32x32:32x32.png 64x64:64x64.png 128x128:128x128.png 256x256:128x128@2x.png
 
-INSTALLED := $(BINDIR)/$(GUI) $(MANDIR)/man1/$(APP).1 $(DATADIR)/applications/$(GUI).desktop \
+INSTALLED := $(BINDIR)/$(GUI) $(MANDIR)/man1/$(APP).1 $(MANDIR)/man1/$(GUI).1 $(DATADIR)/applications/$(GUI).desktop \
 	$(foreach i,$(ICONS),$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(GUI).png)
 
 WIN_TARGET     := x86_64-pc-windows-msvc
@@ -45,7 +46,7 @@ SOURCES := $(shell find $(TAURI)/src $(TAURI)/capabilities ui -type f) \
 	$(TAURI)/Cargo.toml $(TAURI)/Cargo.lock $(TAURI)/build.rs $(TAURI)/tauri.conf.json
 
 .PHONY: all linux linux-gui linux-tui win win-gui win-tui build gui tui tui-win \
-	install install-tui uninstall uninstall-tui test lint clean check-tauri check-win check-nsis check-win-tools help
+	install install-tui uninstall uninstall-tui deb rpm aur test lint clean check-tauri check-win check-nsis check-win-tools help
 
 .NOTPARALLEL: win
 
@@ -85,15 +86,17 @@ install-tui:
 	@test -x $(TUI_BIN) || { echo "Run 'make linux-tui' as your user first."; exit 1; }
 	@$(MAKE) --no-print-directory -q tui || { echo "Run 'make linux-tui' as your user to rebuild."; exit 1; }
 	install -Dm755 $(TUI_BIN) $(DESTDIR)$(BINDIR)/$(APP)-tui
+	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(APP)-tui.1
 
 uninstall-tui:
-	rm -f $(DESTDIR)$(BINDIR)/$(APP)-tui
+	rm -f $(DESTDIR)$(BINDIR)/$(APP)-tui $(DESTDIR)$(MANDIR)/man1/$(APP)-tui.1
 
 install:
 	@test -x $(BIN) || { echo "No build found. Run 'make linux-gui' as your user first, then 'sudo make install'."; exit 1; }
 	@$(MAKE) --no-print-directory -q build || { echo "The build is out of date. Run 'make linux-gui' as your user first, then 'sudo make install'."; exit 1; }
 	install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/$(GUI)
 	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(APP).1
+	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(GUI).1
 	install -Dm644 $(DESKTOP) $(DESTDIR)$(DATADIR)/applications/$(GUI).desktop
 	$(foreach i,$(ICONS),install -Dm644 $(TAURI)/icons/$(lastword $(subst :, ,$(i))) \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(GUI).png;)
@@ -129,5 +132,9 @@ check-win-tools:
 check-nsis:
 	@command -v $(MAKENSIS) >/dev/null || { echo "makensis missing: install NSIS built for x86 (see README)"; exit 1; }
 
+deb rpm aur:
+	PACKAGE=$(APP) VERSION="$(VERSION)" RPM_SPEC=packaging/rpm/$(APP).spec PKGBUILD=packaging/arch/PKGBUILD \
+		FETCH="cd $(TAURI) && cargo fetch --locked" sh packaging/build-package.sh $@
+
 help:
-	@sed -n '3,10p' Makefile | sed 's/^# *//'
+	@sed -n '3,11p' Makefile | sed 's/^# *//'

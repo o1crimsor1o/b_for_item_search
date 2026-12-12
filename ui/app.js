@@ -1,17 +1,40 @@
+/**
+ * @file Desktop webview for B for Brahmin Item Search.
+ *
+ * Plain script with no build step, served from `ui/` under a strict CSP. All
+ * data comes from the Rust commands in `src-tauri/src/commands.rs` through
+ * `invoke`; the webview never sends a filesystem path. Rust owns filtering,
+ * grouping, and sorting: this script sends the current query with the loaded
+ * revision, renders the projection it gets back, and keeps only presentation
+ * state (collapse, selection, tab) locally. View preferences persist in
+ * `localStorage` under `inventory-view`.
+ */
 "use strict";
 
 // Dump contents are untrusted game data: render them only with textContent, never innerHTML.
 
 const { invoke } = window.__TAURI__.core;
 
+/** Shared category catalog as `[key, label]` pairs, in display order. */
 let categoryDefinitions = [];
+/** Category and item-type labels keyed by catalog key. */
 let categoryLabels = new Map();
 
+/** Item indices the user selected for export; survives filter changes. */
 const selectedExportItems = new Set();
+/** Item indices of the rows currently shown, in display order. */
 let currentExportItems = [];
+/** Sequence number of the latest view request; older responses are dropped. */
 let viewRequest = 0;
+/** Whether a view request is in flight; export is disabled meanwhile. */
 let projecting = false;
 
+/**
+ * Core app state.
+ *
+ * `data` is the loaded comparison including its `revision`; `sort.key` is
+ * `name`, `total`, or `character:<name>`, and `sort.dir` is `1` or `-1`.
+ */
 const state = {
   folder: null,
   data: null,
@@ -20,6 +43,7 @@ const state = {
   sort: { key: "name", dir: 1 },
 };
 
+/** Elements of the main window, looked up once. */
 const el = {
   folderPath: document.getElementById("folder-path"),
   choose: document.getElementById("choose-folder"),
@@ -48,6 +72,7 @@ const el = {
   closeHelp: document.getElementById("close-help"),
 };
 
+/** View preferences restored from, and written back to, `localStorage`. */
 let savedView = {};
 try {
   savedView = JSON.parse(localStorage.getItem("inventory-view") ?? "{}") ?? {};
@@ -61,16 +86,25 @@ if (["both", "inventory", "stash"].includes(savedView.location)) state.location 
 for (const button of el.locationButtons) {
   button.setAttribute("aria-checked", String(button.dataset.location === state.location));
 }
+/** Category keys hidden by the category filter. */
 const hiddenCategories = new Set(Array.isArray(savedView.hiddenCategories) ? savedView.hiddenCategories : []);
+/** Category keys whose sections are collapsed. */
 const collapsedCategories = new Set(Array.isArray(savedView.collapsedCategories) ? savedView.collapsedCategories : []);
+/**
+ * Saved character filter, matched case-insensitively once data loads so a
+ * renamed-case character keeps the filter.
+ */
 let selectedCharacter = typeof savedView.character === "string" ? savedView.character : "";
+/** Tab names; each has `<name>-tab` and `<name>-view` elements. */
 const views = ["inventory", "characters"];
+/** Currently selected tab. */
 let activeView = views.includes(savedView.view) ? savedView.view : "inventory";
 if ((savedView.sort?.key === "name" || savedView.sort?.key === "total" || savedView.sort?.key?.startsWith?.("character:")) && [1, -1].includes(savedView.sort.dir)) {
   state.sort = savedView.sort;
 }
 el.sort.value = `${state.sort.key}:${state.sort.dir}`;
 
+/** Saves the current view preferences; storage failures are ignored. */
 function rememberView() {
   savedView = {
     search: el.search.value,
@@ -91,6 +125,14 @@ function rememberView() {
   }
 }
 
+/**
+ * Creates an element. Text is set with `textContent`, so untrusted dump data
+ * is never parsed as HTML.
+ * @param {string} tag Element name.
+ * @param {string | null} [className] Class attribute, if any.
+ * @param {string} [text] Text content, if any.
+ * @returns {HTMLElement}
+ */
 function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -98,6 +140,11 @@ function make(tag, className, text) {
   return node;
 }
 
+/**
+ * Describes how long ago a snapshot was updated.
+ * @param {number | null | undefined} unixMs Update time in Unix milliseconds.
+ * @returns {string} For example `updated 5 min ago`.
+ */
 function relativeTime(unixMs) {
   if (unixMs == null) return "update time unknown";
   const minutes = Math.round((Date.now() - unixMs) / 60000);
@@ -110,6 +157,10 @@ function relativeTime(unixMs) {
 
 // ---------------------------------------------------------------- loading
 
+/**
+ * Opens the native folder picker through Rust and loads the chosen folder.
+ * Ignored while another import, source, snapshot, or load operation runs.
+ */
 async function chooseFolder() {
   if (managingSnapshots || importing || choosingSource || state.loading) return;
   try {
@@ -124,6 +175,10 @@ async function chooseFolder() {
   }
 }
 
+/**
+ * Loads the current folder into a new revision and renders it, resetting
+ * the export selection. On failure, clears every view and shows the error.
+ */
 async function load() {
   if (!state.folder || state.loading) return;
   state.loading = true;
@@ -157,6 +212,7 @@ async function load() {
   }
 }
 
+/** Shows the current folder path in the header. */
 function showFolder() {
   // LRM marks keep the path's slashes in place inside the right-to-left box used for start-truncation.
   el.folderPath.textContent = state.folder ? `‎${state.folder}‎` : "No folder chosen";
@@ -166,6 +222,12 @@ function showFolder() {
 
 // ---------------------------------------------------------------- rendering
 
+/**
+ * Shows a message in the empty-state area, or clears it when `text` is empty.
+ * @param {string} text Message to show.
+ * @param {boolean} [isError] Styles the message as an error and omits the brahmin.
+ * @param {boolean} [withButton] Adds a Choose folder button.
+ */
 function showMessage(text, isError, withButton) {
   el.empty.replaceChildren();
   el.empty.classList.toggle("error", Boolean(isError));
@@ -185,6 +247,10 @@ function showMessage(text, isError, withButton) {
   }
 }
 
+/**
+ * Rebuilds the character filter and character sort options for the loaded
+ * characters, falling back to name order if the saved sort character is gone.
+ */
 function populateCharacterFilter() {
   const options = [new Option("All characters", "")];
   for (const character of state.data.characters) options.push(new Option(character.name, character.name));
@@ -205,6 +271,10 @@ function populateCharacterFilter() {
   el.characterFilter.value = match?.name ?? "";
 }
 
+/**
+ * Lists the files that were skipped while scanning the folder.
+ * @param {string[]} warnings Scan warnings from Rust.
+ */
 function renderWarnings(warnings) {
   el.warnings.replaceChildren();
   el.warnings.hidden = warnings.length === 0;
@@ -215,6 +285,7 @@ function renderWarnings(warnings) {
   el.warnings.append(list);
 }
 
+/** Renders the Characters tab, with a Remove button for app-imported snapshots. */
 function renderCharacters() {
   document.getElementById("characters-empty").hidden = state.data.characters.length > 0;
   const items = state.data.characters.map((c) => {
@@ -243,6 +314,11 @@ function renderCharacters() {
   el.characters.replaceChildren(...items);
 }
 
+/**
+ * Builds the Rust `Query` for the current controls.
+ * @returns {object} Fields as `src-tauri/src/inventory/view.rs` expects them;
+ *   `hidden` holds catalog indices, not keys.
+ */
 function inventoryQuery() {
   const { key, dir } = state.sort;
   return {
@@ -258,12 +334,26 @@ function inventoryQuery() {
   };
 }
 
+/**
+ * Creates a column heading.
+ * @param {string} label Heading text.
+ * @param {boolean} [numeric] Right-aligns the column.
+ * @returns {HTMLTableCellElement}
+ */
 function headerCell(label, numeric) {
   const th = make("th", numeric ? "num" : null, label);
   th.scope = "col";
   return th;
 }
 
+/**
+ * Creates a quantity cell, adding the inventory/stash split when both
+ * locations are shown and both are nonzero.
+ * @param {number} count Filtered quantity.
+ * @param {{inventory: number, stash: number} | undefined} holding Raw holding.
+ * @param {string} location Current location filter.
+ * @returns {HTMLTableCellElement}
+ */
 function countCell(count, holding, location) {
   const td = make("td", "num");
   td.append(make("span", count ? "count" : "count zero", count ? count.toLocaleString() : "–"));
@@ -273,6 +363,16 @@ function countCell(count, holding, location) {
   return td;
 }
 
+/**
+ * Creates an item's table row: export checkbox, name with wiki link, stars,
+ * level and effects, a Details button, type, total, and character columns.
+ * @param {object} item Item from the loaded comparison.
+ * @param {{index: number, total: number, counts: number[]}} row Projected row.
+ * @param {string[]} characters Column order.
+ * @param {string} category Category label, shown in the details dialog.
+ * @param {string} location Current location filter.
+ * @returns {HTMLTableRowElement}
+ */
 function itemRow(item, row, characters, category, location) {
   const tr = make("tr");
 
@@ -344,6 +444,7 @@ function itemRow(item, row, characters, category, location) {
   return tr;
 }
 
+/** Elements of the item details dialog. */
 const itemDetailDialog = document.getElementById("item-details");
 const itemDetailTitle = document.getElementById("item-detail-title");
 const itemDetailMeta = document.getElementById("item-detail-meta");
@@ -355,17 +456,33 @@ const itemDetailHoldings = document.getElementById("item-detail-holdings");
 const itemImageChoose = document.getElementById("item-image-choose");
 const itemImageRemove = document.getElementById("item-image-remove");
 const itemDetailStatus = document.getElementById("item-detail-status");
+/** Item shown in the details dialog, or `null` when it is closed. */
 let detailItem = null;
+/** Whether an image change is in flight. */
 let changingImage = false;
 
+/**
+ * Asks Rust to open the item's catalogued Fallout Wiki page.
+ * @param {object} item Item with a `wikiPage` ID.
+ * @returns {Promise<void>}
+ */
 function openItemWiki(item) {
   return invoke("open_wiki_page", { page: item.wikiPage });
 }
 
+/**
+ * Returns the arguments that identify an item's thumbnail.
+ * @param {object} item Item from the loaded comparison.
+ * @returns {{itemType: string, name: string}}
+ */
 function itemImageKey(item) {
   return { itemType: item.itemType, name: item.name };
 }
 
+/**
+ * Shows or clears the thumbnail in the details dialog.
+ * @param {string | null} image Thumbnail as a `data:` URL, or `null`.
+ */
 function showItemImage(image) {
   itemDetailFigure.hidden = !image;
   itemImageRemove.hidden = !image;
@@ -379,6 +496,12 @@ function showItemImage(image) {
   }
 }
 
+/**
+ * Opens the details dialog for an item and then loads its thumbnail.
+ * A late thumbnail response is ignored if the dialog moved on.
+ * @param {object} item Item from the loaded comparison.
+ * @param {string} category Category label.
+ */
 async function showItemDetails(item, category) {
   if (itemDetailDialog.open || changingImage) return;
   detailItem = item;
@@ -415,6 +538,10 @@ async function showItemDetails(item, category) {
   }
 }
 
+/**
+ * Replaces the shown item's thumbnail through the native picker, or removes it.
+ * @param {boolean} remove Removes the thumbnail instead of choosing one.
+ */
 async function changeItemImage(remove) {
   const item = detailItem;
   if (!item || changingImage) return;
@@ -449,12 +576,24 @@ itemDetailWiki.addEventListener("click", async () => {
   }
 });
 
+/**
+ * Records a category section's open or closed state.
+ * @param {HTMLDetailsElement} section Category section.
+ */
 function syncCollapsed(section) {
   const category = section.dataset.category;
   if (section.open) collapsedCategories.delete(category);
   else collapsedCategories.add(category);
 }
 
+/**
+ * Requests the projection for the current query and renders the category
+ * tables.
+ *
+ * Responses for an older request or revision are discarded, so fast typing
+ * or a reload never shows stale rows.
+ * @returns {Promise<boolean>} Whether this request's rows were rendered.
+ */
 async function renderTable() {
   const snapshot = state.data;
   if (!snapshot) return false;
@@ -518,6 +657,7 @@ async function renderTable() {
   }
 }
 
+/** Renders warnings, characters, and the inventory for loaded data. */
 async function render() {
   renderWarnings(state.data.warnings);
   renderCharacters();
@@ -536,6 +676,7 @@ async function render() {
 
 // ---------------------------------------------------------------- wiring
 
+/** Debounce timer for search input. */
 let searchTimer;
 el.search.addEventListener("input", () => {
   rememberView();
@@ -559,8 +700,13 @@ for (const button of el.locationButtons) {
   });
 }
 
+/** Category filter checkboxes keyed by category key. */
 const categoryInputs = new Map();
 
+/**
+ * Shows every category, or only one.
+ * @param {string} [only] Key of the only category to show.
+ */
 function showCategories(only) {
   for (const [category, input] of categoryInputs) {
     input.checked = !only || category === only;
@@ -571,6 +717,13 @@ function showCategories(only) {
   if (state.data?.characters.length) renderTable();
 }
 
+/**
+ * Stores the category catalog and builds the category filter.
+ *
+ * Preferences saved by older versions held a single `type`; it is migrated
+ * by hiding every other category.
+ * @param {Array<[string, string]>} definitions Catalog as `[key, label]` pairs.
+ */
 function populateCategories(definitions) {
   categoryDefinitions = definitions;
   categoryLabels = new Map(definitions);
@@ -615,6 +768,10 @@ for (const [id, open] of [["collapse-all", false], ["expand-all", true]]) {
   });
 }
 
+/**
+ * Updates the export row count and enables or disables the export controls.
+ * Selected rows hidden by the current filters are counted separately.
+ */
 function syncExportControls() {
   const checked = currentExportItems.reduce((sum, index) => sum + Number(selectedExportItems.has(index)), 0);
   const count = el.exportScope.value === "selected" ? checked : currentExportItems.length;
@@ -642,8 +799,10 @@ el.clearExportSelection.addEventListener("click", () => {
   syncExportControls();
 });
 
+/** Export formats; each has an `export-<format>` button. */
 const exportFormats = ["csv", "json", "txt"];
 const exportButtons = exportFormats.map(format => document.getElementById(`export-${format}`));
+/** Whether an export is in flight. */
 let exporting = false;
 exportFormats.forEach((format, index) => {
   exportButtons[index].addEventListener("click", async () => {
@@ -684,6 +843,11 @@ el.sort.addEventListener("change", () => {
   if (state.data?.characters.length) renderTable();
 });
 
+/**
+ * Switches tabs, following the ARIA tabs pattern.
+ * @param {string} view Tab name from {@link views}.
+ * @param {boolean} [focus] Moves focus to the tab.
+ */
 function selectView(view, focus = false) {
   activeView = view;
   for (const name of views) {
@@ -717,11 +881,17 @@ for (const [index, view] of views.entries()) {
 selectView(activeView);
 
 el.choose.addEventListener("click", chooseFolder);
+/** Refresh status and brahmin animation elements. */
 const importStatus = document.getElementById("import-status");
 const animateBrahmin = document.getElementById("animate-brahmin");
 const headerBrahmin = document.getElementById("header-brahmin");
 const importBrahmin = document.getElementById("import-brahmin");
 
+/**
+ * Fills a container with a brahmin pose from its `<template>`.
+ * @param {Element} container Element to fill.
+ * @param {string} pose Pose name; the template id is `brahmin-<pose>`.
+ */
 function addBrahmin(container, pose) {
   const art = document.getElementById(`brahmin-${pose}`);
   container.replaceChildren(art.content.cloneNode(true));
@@ -731,6 +901,7 @@ for (const container of document.querySelectorAll("[data-brahmin]")) {
   addBrahmin(container, container.dataset.brahmin);
 }
 
+/** Applies the motion preference and pauses animation while the window is unfocused. */
 function updateBrahminMotion() {
   document.body.classList.toggle("brahmin-animated", animateBrahmin.checked);
   document.body.classList.toggle("brahmin-paused", document.hidden || !document.hasFocus());
@@ -745,13 +916,23 @@ window.addEventListener("blur", updateBrahminMotion);
 window.addEventListener("focus", updateBrahminMotion);
 document.addEventListener("visibilitychange", updateBrahminMotion);
 updateBrahminMotion();
+/** Source selection elements. */
 const confirmImport = document.getElementById("confirm-import");
 const pickSource = document.getElementById("pick-source");
 const autoSource = document.getElementById("auto-source");
 const sourcePath = document.getElementById("source-path");
+/** Whether a manual source is set, rather than Steam auto-detect. */
 let manualSource = false;
+/** Whether a source change is in flight. */
 let choosingSource = false;
 
+/**
+ * Describes the refresh source in the header.
+ * @param {string | null} path Source path, if known.
+ * @param {boolean} [checked] Whether discovery ran, so a missing path means none was found.
+ * @param {boolean} [used] Whether the path was just used by Refresh.
+ * @param {object | null} [preview] Auto-detect preview from `preview_source`.
+ */
 function showSource(path, checked = false, used = false, preview = null) {
   const labels = { new: "New dump", current: "Current dump", old: "Older dump", different: "Different dump" };
   if (preview) {
@@ -763,9 +944,17 @@ function showSource(path, checked = false, used = false, preview = null) {
   else sourcePath.textContent = checked ? "Source · No Steam dump found. Choose source file to set the path."
     : "Source · Steam auto-detect";
 }
+/** Whether a Refresh is in flight. */
 let importing = false;
+/** Timer that clears a success notice. */
 let noticeTimer;
 
+/**
+ * Shows a Refresh status message with the matching brahmin pose. Success
+ * messages (starting with `Saved `) clear themselves after five seconds.
+ * @param {string | null | undefined} message Message to show.
+ * @param {boolean} [working] Shows the walking pose for work in progress.
+ */
 function importNotice(message, working = false) {
   clearTimeout(noticeTimer);
   const saved = message?.startsWith("Saved ");
@@ -781,6 +970,11 @@ function importNotice(message, working = false) {
   if (saved) noticeTimer = setTimeout(() => importNotice(""), 5000);
 }
 
+/**
+ * Chooses a manual source through the native picker, or returns to Steam
+ * auto-detect and previews what it finds.
+ * @param {boolean} clear Returns to auto-detect instead of picking a file.
+ */
 async function setSource(clear) {
   if (choosingSource || importing || managingSnapshots) return;
   choosingSource = true;
@@ -809,6 +1003,10 @@ async function setSource(clear) {
   }
 }
 
+/**
+ * Runs Refresh. When Rust asks for confirmation, shows the Overwrite dialog
+ * and sends the answer back, then reloads the folder either way.
+ */
 async function refresh() {
   if (!state.folder || importing || choosingSource || state.loading || managingSnapshots) return;
   importing = true;
@@ -848,10 +1046,17 @@ el.refresh.addEventListener("click", refresh);
 pickSource.addEventListener("click", () => setSource(false));
 autoSource.addEventListener("click", () => setSource(true));
 
+/** Snapshot management elements. */
 const snapshotStatus = document.getElementById("snapshot-status");
 const removeDialog = document.getElementById("remove-snapshot");
+/** Whether a snapshot removal, backup, or restore is in flight. */
 let managingSnapshots = false;
 
+/**
+ * Runs a snapshot action unless another operation is in progress, showing
+ * any error in the snapshot status line.
+ * @param {() => Promise<void>} action Action to run.
+ */
 async function manageSnapshots(action) {
   if (managingSnapshots || importing || choosingSource || state.loading) return;
   managingSnapshots = true;
@@ -865,6 +1070,11 @@ async function manageSnapshots(action) {
   }
 }
 
+/**
+ * Confirms and removes a character's imported snapshot, then reloads.
+ * @param {object} character Character summary with a `recordId`.
+ * @returns {Promise<void>}
+ */
 function removeSnapshot(character) {
   return manageSnapshots(async () => {
     document.getElementById("remove-snapshot-message").textContent =
@@ -894,12 +1104,18 @@ document.getElementById("restore-snapshots").addEventListener("click", () => man
   }
 }));
 
+/** About and diagnostics dialog elements. */
 const diagnosticsDialog = document.getElementById("diagnostics");
 const diagnosticText = document.getElementById("diagnostic-text");
 const aboutBuildInfo = document.getElementById("about-build-info");
 const diagnosticStatus = document.getElementById("diagnostic-status");
 const verboseImport = document.getElementById("verbose-import");
 
+/**
+ * Loads diagnostics into the About dialog, first saving the verbose logging
+ * preference when one is given.
+ * @param {boolean | null} [verbose] New verbose logging preference.
+ */
 async function updateDiagnostics(verbose = null) {
   const details = await invoke("diagnostics", { verbose });
   verboseImport.checked = details.verboseImport;
@@ -932,6 +1148,11 @@ verboseImport.addEventListener("change", async () => {
   }
 });
 
+/**
+ * Copies a report to the clipboard through the diagnostic text box,
+ * leaving it selected for manual copying when the clipboard is unavailable.
+ * @param {() => string | Promise<string>} read Produces the report.
+ */
 async function copyDiagnosticText(read) {
   try {
     diagnosticText.value = await read();
@@ -960,6 +1181,7 @@ document.getElementById("copy-diagnostics").addEventListener("click", () =>
 document.getElementById("copy-system-info").addEventListener("click", () =>
   copyDiagnosticText(() => invoke("system_info")));
 
+/** Opens the F1 help dialog. */
 function showHelp() {
   if (!el.help.open) el.help.showModal();
 }
@@ -1000,6 +1222,10 @@ document.addEventListener("contextmenu", (event) => {
   if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
 });
 
+/**
+ * Startup: loads the category catalog, current folder, and source, then the
+ * saved folder's data without importing a snapshot.
+ */
 (async function start() {
   try {
     populateCategories(await invoke("inventory_categories"));

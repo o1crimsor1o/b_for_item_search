@@ -1,3 +1,12 @@
+//! Terminal client: a Ratatui interface over the same inventory, import, and
+//! snapshot workflows as the desktop GUI.
+//!
+//! [`run`] handles command-line flags, takes the shared single-instance lock,
+//! and drives an event loop that redraws `App` after every key or paste.
+//! Unlike the GUI, paths are typed rather than picked, and exports, reports,
+//! and backups are only ever written to new files. The view (filters,
+//! collapse state, tab) persists in `terminal-view.json`.
+
 mod render;
 mod view;
 
@@ -21,70 +30,126 @@ use crate::inventory::{
 use crate::{diagnostics, settings, workflow};
 use view::{Row, Rows, View};
 
+/// Key reference shown by F1 and `--help`; keep in sync with the man page and README.
 const HELP: &str = "Inventory\n  ↑ ↓, PgUp PgDn  Browse   ← →  Character columns   Enter  Toggle group\n  / or Ctrl+F      Search item names and effects (stars:3 or 3 star)\n  c  Categories    f  Character filter    l  Inventory / stash\n  s  Sort order    S  Sort by character    h  Shared items    g  Legendary only\n  + / -  Expand / collapse all   w  Open the selected item's wiki page\n  Space  Select row   A  Select filtered   x  Clear   z  Toggle export scope\n  e / E / T  Export CSV / JSON / TXT   i  Selected item details\n\nDumps\n  o or Ctrl+O  Choose folder    p  Choose source file    a  Steam auto-detect\n  F5 or r  Refresh from the source   Tab  Switch Inventory / Characters\n  d  Remove selected imported snapshot   b  Backup   u  Restore\n\nAbout\n  F2  Build details and memory   F3  Diagnostic log   F4  System info\n  v  Toggle verbose diagnostics   e  Save the open report as text\n  !  Folder warnings   F1 or ?  Help   Esc  Go back or clear search   q  Quit";
 
+/// Result whose error is a message shown in the status line.
 type Result<T> = std::result::Result<T, String>;
 
+/// The full-window screen currently shown.
 enum Screen {
+    /// Inventory or Characters tab.
     Main,
+    /// Category visibility menu.
     Categories,
-    Characters { sort: bool },
-    Text { title: &'static str, text: String },
+    /// Character picker.
+    Characters {
+        /// Picks the sort character when set, otherwise the filter character.
+        sort: bool,
+    },
+    /// Scrollable text report, such as help or diagnostics.
+    Text {
+        /// Panel title.
+        title: &'static str,
+        /// Report body; sanitized when drawn.
+        text: String,
+    },
 }
 
+/// What a text prompt's answer is used for.
 enum Input {
+    /// The search query.
     Search,
+    /// Path of the snapshots folder to open.
     Folder,
+    /// Path of a manual extractor source.
     Source,
+    /// New file to export the current matches to.
     Export(ExportFormat),
+    /// New file to save the given report text to.
     Report(String),
+    /// New backup file.
     Backup,
+    /// Backup file to restore; followed by [`Input::RestoreParent`].
     RestoreFile,
+    /// Parent folder to restore the given backup into.
     RestoreParent(PathBuf),
 }
 
+/// An action awaiting a yes/no answer.
 enum Confirm {
+    /// Replace a saved snapshot with a prepared dump.
     Import {
+        /// Destination folder.
         folder: PathBuf,
+        /// Dump to import.
         dump: Box<Prepared>,
+        /// Destination revision the confirmation applies to.
         revision: String,
     },
+    /// Delete an imported snapshot.
     Remove {
+        /// Folder holding the snapshot.
         folder: PathBuf,
+        /// Snapshot record ID.
         id: String,
+        /// Import time the user saw, re-checked before deleting.
         updated: Option<u64>,
     },
 }
 
+/// A dialog drawn over the current screen that captures all keys.
 enum Modal {
+    /// Single-line text prompt.
     Input {
+        /// Prompt heading.
         title: &'static str,
+        /// Text typed so far.
         text: String,
+        /// Use of the answer.
         action: Input,
     },
+    /// Yes/no question.
     Confirm {
+        /// Question text.
         message: String,
+        /// Action run on yes.
         action: Confirm,
     },
 }
 
+/// All terminal client state.
 struct App {
+    /// Current snapshots folder.
     folder: Option<PathBuf>,
+    /// Source description shown in the header.
     source: String,
+    /// Status line message.
     status: String,
+    /// Persisted view preferences.
     view: View,
+    /// Comparison loaded from `folder`.
     data: Option<Comparison>,
+    /// Rows derived from `data` and `view`.
     rows: Option<Rows>,
+    /// Item indices selected for export.
     selected_export: BTreeSet<usize>,
+    /// Whether export uses the selection rather than every match.
     export_selected: bool,
+    /// Screen currently shown.
     screen: Screen,
+    /// Open dialog, if any.
     modal: Option<Modal>,
+    /// Highlighted row on the main screen.
     selection: usize,
+    /// Highlighted line on other screens.
     menu_selection: usize,
+    /// First character column shown, for horizontal scrolling.
     column_offset: usize,
 }
 
 impl App {
+    /// Creates the app from saved settings and view, and loads the folder.
     fn new() -> Self {
         let folder = settings::load_folder();
         let source = settings::load_source().map_or_else(
@@ -110,12 +175,19 @@ impl App {
         app
     }
 
+    /// Returns the current folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a hint to choose a folder when none is set.
     fn folder(&self) -> Result<&Path> {
         self.folder
             .as_deref()
             .ok_or_else(|| "Choose a snapshots folder with o.".into())
     }
 
+    /// Reloads the folder, clears the export selection, and re-resolves saved
+    /// character filters case-insensitively against the loaded names.
     fn reload(&mut self) {
         self.selected_export.clear();
         self.export_selected = false;
@@ -150,6 +222,7 @@ impl App {
         self.update_rows();
     }
 
+    /// Recomputes rows and clamps the column offset and selection.
     fn update_rows(&mut self) {
         self.rows = self.data.as_ref().map(|data| self.view.rows(data));
         self.column_offset = self.column_offset.min(self.data.as_ref().map_or(0, |data| {
@@ -158,6 +231,7 @@ impl App {
         self.selection = self.selection.min(self.main_len().saturating_sub(1));
     }
 
+    /// Returns the number of selectable rows on the current main tab.
     fn main_len(&self) -> usize {
         if self.view.characters_tab {
             self.data.as_ref().map_or(0, |data| data.characters.len())
@@ -166,6 +240,7 @@ impl App {
         }
     }
 
+    /// Opens a text prompt.
     fn prompt(&mut self, title: &'static str, text: String, action: Input) {
         self.modal = Some(Modal::Input {
             title,
@@ -174,11 +249,18 @@ impl App {
         });
     }
 
+    /// Shows `text` on a report screen.
     fn report(&mut self, title: &'static str, text: String) {
         self.menu_selection = 0;
         self.screen = Screen::Text { title, text };
     }
 
+    /// Applies a submitted prompt answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when the path is empty or contains control
+    /// characters, or the requested action fails.
     fn finish_input(&mut self, action: Input, text: String) -> Result<()> {
         if matches!(action, Input::Search) {
             self.view.rules.query = text;
@@ -239,6 +321,11 @@ impl App {
         Ok(())
     }
 
+    /// Opens `path` as the snapshots folder and remembers it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when it is not a real directory or cannot be saved.
     fn open_folder(&mut self, path: PathBuf) -> Result<()> {
         let metadata = fs::symlink_metadata(&path).map_err(|err| err.to_string())?;
         if !crate::import::directory(&metadata) {
@@ -253,6 +340,11 @@ impl App {
         Ok(())
     }
 
+    /// Returns to Steam auto-detection and shows what it would import.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when settings cannot be saved or discovery fails.
     fn auto_detect(&mut self) -> Result<()> {
         settings::save_source(None)?;
         self.source = "Steam auto-detect".into();
@@ -269,6 +361,11 @@ impl App {
         Ok(())
     }
 
+    /// Runs Refresh, opening a confirmation when a replacement needs approval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when no folder is set or selection or import fails.
     fn refresh(&mut self) -> Result<()> {
         let folder = self.folder()?.to_path_buf();
         self.status = match workflow::select_source(Some(&folder), false)? {
@@ -302,6 +399,12 @@ impl App {
         Ok(())
     }
 
+    /// Asks to remove the highlighted character's imported snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when no folder is set, the Characters tab is not
+    /// shown, or the snapshot was not imported by the app.
     fn remove(&mut self) -> Result<()> {
         let folder = self.folder()?.to_path_buf();
         let character = self
@@ -328,6 +431,11 @@ impl App {
         Ok(())
     }
 
+    /// Runs a confirmed action and reloads.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message when the action fails or the destination changed.
     fn confirm(&mut self, action: Confirm) -> Result<()> {
         self.status = match action {
             Confirm::Import {
@@ -352,6 +460,7 @@ impl App {
         Ok(())
     }
 
+    /// Returns how many rows the current export scope covers.
     fn export_count(&self) -> usize {
         if self.export_selected {
             self.export_matches().count()
@@ -360,6 +469,7 @@ impl App {
         }
     }
 
+    /// Yields the matches in the current export scope.
     fn export_matches(&self) -> impl Iterator<Item = &(usize, usize)> {
         self.rows
             .iter()
@@ -367,6 +477,7 @@ impl App {
             .filter(|(_, index)| !self.export_selected || self.selected_export.contains(index))
     }
 
+    /// Returns the highlighted item's index, if an item row is highlighted.
     fn item_index(&self) -> Option<usize> {
         if self.view.characters_tab {
             return None;
@@ -377,10 +488,19 @@ impl App {
         Some(*index)
     }
 
+    /// Returns the highlighted item, if any.
     fn item(&self) -> Option<&crate::inventory::model::ItemRow> {
         self.data.as_ref()?.items.get(self.item_index()?)
     }
 
+    /// Handles one key event and returns whether to quit.
+    ///
+    /// An open modal takes every key. Global keys (F1–F4, `q`) work on any
+    /// screen; the rest go to the current screen. View changes are saved.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message of a failed action for the status line.
     fn key(&mut self, key: KeyEvent) -> Result<bool> {
         use KeyCode::{Backspace, Char, Down, End, Enter, Esc, Home, PageDown, PageUp, Tab, Up, F};
         if key.kind == KeyEventKind::Release {
@@ -411,8 +531,8 @@ impl App {
                     Esc => (),
                     other => {
                         match other {
-                            Char(character) if !character.is_control() && text.len() < 16_384 => {
-                                text.push(character);
+                            Char(character) => {
+                                push_input(&mut text, character);
                             }
                             Backspace => {
                                 text.pop();
@@ -547,6 +667,11 @@ impl App {
         Ok(false)
     }
 
+    /// Handles a key on the main screen and returns whether to quit.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message of a failed action for the status line.
     fn main_key(&mut self, key: KeyCode) -> Result<bool> {
         use KeyCode::{Char, Enter, Esc, F};
         match key {
@@ -689,6 +814,12 @@ impl App {
     }
 }
 
+/// Atomically writes `content` to `path`, refusing to overwrite an existing
+/// file.
+///
+/// # Errors
+///
+/// Returns a message when the file exists or cannot be written.
 fn write_new(path: &Path, content: &str) -> Result<()> {
     let parent = path
         .parent()
@@ -702,10 +833,26 @@ fn write_new(path: &Path, content: &str) -> Result<()> {
     Ok(())
 }
 
+/// Largest prompt answer, in bytes, for typed and pasted input alike.
+const MAX_INPUT_BYTES: usize = 16 * 1024;
+
+/// Appends `character` to a prompt answer unless it is a control character
+/// or would push the answer past [`MAX_INPUT_BYTES`].
+///
+/// Counting bytes rather than characters keeps multibyte text within the
+/// same memory bound as ASCII.
+fn push_input(text: &mut String, character: char) {
+    if !character.is_control() && text.len() + character.len_utf8() <= MAX_INPUT_BYTES {
+        text.push(character);
+    }
+}
+
+/// Returns the path of the persisted terminal view.
 fn view_file() -> Option<PathBuf> {
     settings::config_dir().map(|folder| folder.join("terminal-view.json"))
 }
 
+/// Loads the persisted view, or defaults when it is missing or invalid.
 fn load_view() -> View {
     view_file()
         .and_then(|file| fs::read(file).ok())
@@ -713,6 +860,7 @@ fn load_view() -> View {
         .unwrap_or_default()
 }
 
+/// Saves the view atomically; failures are ignored because the view is a convenience.
 fn save_view(view: &View) {
     let Some(path) = view_file() else { return };
     let Some(folder) = path.parent() else { return };
@@ -726,6 +874,7 @@ fn save_view(view: &View) {
     }
 }
 
+/// Guard that disables bracketed paste when dropped.
 struct PasteMode;
 
 impl Drop for PasteMode {
@@ -734,6 +883,17 @@ impl Drop for PasteMode {
     }
 }
 
+/// Runs the terminal client.
+///
+/// Flags print the version, About report, system report, diagnostic log, or
+/// help and exit. Without flags, both standard input and output must be
+/// terminals; the single-instance lock is then held until exit and the
+/// terminal is restored even if the event loop fails.
+///
+/// # Errors
+///
+/// Returns a message for an unknown flag, a non-terminal, a held instance
+/// lock, or a terminal I/O failure.
 pub fn run() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("--version" | "-V") => {
@@ -772,6 +932,14 @@ pub fn run() -> Result<()> {
     result
 }
 
+/// Initializes the terminal and runs the event loop until quit.
+///
+/// Pasted text goes into an open prompt through [`push_input`], under the
+/// same rules as typed input.
+///
+/// # Errors
+///
+/// Returns a message when terminal setup, drawing, or event reading fails.
 fn run_terminal() -> Result<()> {
     let mut terminal = ratatui::try_init().map_err(|err| err.to_string())?;
     let _ = execute!(io::stdout(), EnableBracketedPaste);
@@ -789,15 +957,31 @@ fn run_terminal() -> Result<()> {
             },
             Event::Paste(paste) => {
                 if let Some(Modal::Input { text, .. }) = &mut app.modal {
-                    text.extend(
-                        paste
-                            .chars()
-                            .filter(|c| !c.is_control())
-                            .take(16_384usize.saturating_sub(text.len())),
-                    );
+                    for character in paste.chars() {
+                        push_input(text, character);
+                    }
                 }
             }
             _ => (),
         }
+    }
+}
+
+/// Unit tests for terminal prompt input.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Guards the shared byte cap for multibyte input and control-character removal.
+    #[test]
+    fn prompt_input_is_capped_in_bytes() {
+        let mut text = String::new();
+        for character in "é\u{7}".repeat(MAX_INPUT_BYTES).chars() {
+            push_input(&mut text, character);
+        }
+        assert_eq!(text.len(), MAX_INPUT_BYTES);
+        assert!(text.chars().all(|character| character == 'é'));
+        push_input(&mut text, 'a');
+        assert_eq!(text.len(), MAX_INPUT_BYTES);
     }
 }
