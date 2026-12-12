@@ -47,7 +47,7 @@ cargo test --frozen --features tui
 %{_bindir}/b-for-item-search-tui
 %{_datadir}/applications/b-for-item-search-gui.desktop
 %{_datadir}/icons/hicolor/*/apps/b-for-item-search-gui.png
-%{_mandir}/man1/b-for-item-search.1*
+%{_mandir}/man1/b-for-item-search*.1*
 
 %changelog
 * Thu Dec 03 2026 o1CRiMSON1o <166033026+o1crimsor1o@users.noreply.github.com> - 0.11.1-1

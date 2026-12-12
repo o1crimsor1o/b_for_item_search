@@ -1,11 +1,11 @@
-.TH B-FOR-ITEM-SEARCH 1 2026-12-03 "b-for-item-search 0.11.1" "B for Brahmin Item Search"
+.TH B-FOR-ITEM-SEARCH 1 2026-12-11 "b-for-item-search 0.11.1" "B for Brahmin Item Search"
 .SH NAME
 b-for-item-search-gui, b-for-item-search-tui \- compare Fallout\~76 inventories across characters
 .SH SYNOPSIS
 .B b-for-item-search-gui
 .br
 .B b-for-item-search-tui
-.RB [ \-\-help | \-\-version | \-\-about | \-\-system-info | \-\-diagnostics ]
+.RB [ \-\-help | \-h | \-\-version | \-V | \-\-about | \-\-system-info | \-\-diagnostics ]
 .SH DESCRIPTION
 .B b-for-item-search-gui
 reads a folder of Invent-O-Matic-Stash dumps and shows every item's count per character,
@@ -77,13 +77,17 @@ Hides items only one character has.
 Hides everything that is not legendary.
 .TP
 .B Sort / Character
-Sort rows within each category or narrow the counts to a single character.
+Sort rows within each category by name, total quantity, or one character's quantity,
+or narrow the counts to a single character.
 .TP
 .B Characters tab
 The Characters tab shows each saved or imported snapshot and its timestamp.
 Remove snapshot requires confirmation and removes the imported copy only.
 Back up snapshots creates a new .bfisbackup archive of the imported snapshots from the current scan.
+Back up refuses to run, and names the files, if the folder scan skipped anything.
 Restore backup creates and opens a new folder in the selected destination.
+.TP
+.B Fallout Wiki
 Item names marked Wiki open verified Fallout Wiki articles in the default browser.
 .TP
 .B Details
@@ -96,7 +100,7 @@ Different rolls of the same legendary item are listed on separate rows, with sta
 .B F1
 Show help.
 .TP
-.B F5
+.BR F5 ", " Ctrl+R
 Import the current dump and reload the inventory.
 .TP
 .B Ctrl+O
@@ -106,7 +110,7 @@ Choose the folder.
 Jump to the search box.
 .TP
 .B Esc
-Clear the search, or close help.
+Clear the search while typing in it, or close help.
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/io.github.o1crimsor1o.inventoryviewer/settings.json
@@ -118,7 +122,18 @@ Settings also remember a manually selected dump source and diagnostic preference
 Terminal search and display preferences, in the same configuration directory.
 .TP
 .I diagnostics.log
-Local diagnostics in the same configuration directory, with one rotated segment.
+Local diagnostics in the same configuration directory, rotated into
+.I diagnostics.previous.log
+at 128\~KiB.
+The log records fixed event names only, never paths, character names, or item contents.
+.TP
+.I item-images/
+Desktop item thumbnails in the same configuration directory, one PNG per item name and type.
+.TP
+.I *.lock
+Lock files in the same configuration directory.
+.I instance.lock
+allows one interactive client per user profile.
 .SH IMPORT
 Press Refresh to import the current Invent-O-Matic dump from Steam.
 Use Choose source file to set the exact dump path or Auto-detect to preview the Steam candidate, character, level, and freshness.

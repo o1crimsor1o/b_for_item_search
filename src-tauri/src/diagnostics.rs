@@ -1,14 +1,29 @@
 //! Local, size-capped diagnostics. Callers supply fixed event names and vetted details.
+//!
+//! The log is `diagnostics.log` in the app config directory, one
+//! tab-separated CRLF line per event, rotating into a single
+//! `diagnostics.previous.log` segment at 128 KiB. Because every argument is a
+//! `&'static str`, paths, character names, and inventory data cannot reach
+//! the log. This module also assembles the About dialog's build and system
+//! reports.
+
 use std::fs;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
+/// Size at which the log rotates, and the most read from each segment.
 const MAX_LOG_BYTES: u64 = 128 * 1024;
 
+/// Returns the path of the current log segment.
 fn path() -> Option<PathBuf> {
     crate::settings::config_dir().map(|dir| dir.join("diagnostics.log"))
 }
 
+/// Appends one `time, category, event, detail` line to the log.
+///
+/// Logging is best effort: any failure, including a log path that is not a
+/// regular file, silently drops the entry so diagnostics never interrupt
+/// the user.
 pub fn record(category: &'static str, event: &'static str, detail: Option<&'static str>) {
     let Ok(_guard) = crate::settings::lock("diagnostics.lock") else {
         return;
@@ -39,6 +54,8 @@ pub fn record(category: &'static str, event: &'static str, detail: Option<&'stat
         .and_then(|mut file| file.write_all(entry.as_bytes()));
 }
 
+/// Returns the previous and current log segments concatenated, or an empty
+/// string when the log is unavailable.
 pub fn read_log() -> String {
     let Ok(_guard) = crate::settings::lock("diagnostics.lock") else {
         return String::new();
@@ -55,6 +72,8 @@ pub fn read_log() -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Maps an import validation error to a fixed, data-free description for
+/// the verbose log. Unrecognized errors map to a generic description.
 pub fn validation_detail(error: &str) -> &'static str {
     if error.starts_with("Invalid dump JSON:") {
         return "JSON syntax, duplicate keys, or structural limits";
@@ -93,6 +112,10 @@ pub fn validation_detail(error: &str) -> &'static str {
     }
 }
 
+/// Returns the build report plus Steam flavor, detected install path, and
+/// the size of the manual source, or else of the first Steam candidate.
+///
+/// Only produced on explicit request, because it includes the install path.
 pub fn system_info() -> String {
     let detected = crate::steam::detected_installation();
     let manual = crate::settings::load_source();
@@ -115,6 +138,8 @@ pub fn system_info() -> String {
     )
 }
 
+/// Returns version, revision, target, compiler, OS, webview runtime, current
+/// resident memory, and library versions, one per line.
 pub fn build_info() -> String {
     #[cfg(feature = "desktop")]
     let webview = tauri::webview_version().unwrap_or_else(|_| "unavailable".into());
@@ -138,6 +163,8 @@ pub fn build_info() -> String {
     )
 }
 
+/// Returns `PRETTY_NAME` from `/etc/os-release` on Linux when available,
+/// otherwise [`std::env::consts::OS`].
 fn os_name() -> String {
     #[cfg(target_os = "linux")]
     if let Ok(release) = fs::read_to_string("/etc/os-release") {
@@ -151,6 +178,7 @@ fn os_name() -> String {
     std::env::consts::OS.to_owned()
 }
 
+/// Returns `VmRSS` from `/proc/self/status`, in bytes.
 #[cfg(target_os = "linux")]
 fn resident_bytes() -> Option<u64> {
     let status = fs::read_to_string("/proc/self/status").ok()?;
@@ -164,6 +192,7 @@ fn resident_bytes() -> Option<u64> {
         .checked_mul(1024)
 }
 
+/// Returns the process working set size, in bytes.
 #[cfg(windows)]
 fn resident_bytes() -> Option<u64> {
     use windows_sys::Win32::System::{
@@ -178,6 +207,7 @@ fn resident_bytes() -> Option<u64> {
     (success != 0).then_some(counters.WorkingSetSize as u64)
 }
 
+/// Resident memory is unavailable on other platforms.
 #[cfg(not(any(windows, target_os = "linux")))]
 fn resident_bytes() -> Option<u64> {
     None

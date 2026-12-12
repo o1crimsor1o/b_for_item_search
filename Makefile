@@ -31,7 +31,7 @@ MANPAGE  := docs/$(APP).1
 DESKTOP  := packaging/linux/$(GUI).desktop
 ICONS    := 32x32:32x32.png 64x64:64x64.png 128x128:128x128.png 256x256:128x128@2x.png
 
-INSTALLED := $(BINDIR)/$(GUI) $(MANDIR)/man1/$(APP).1 $(DATADIR)/applications/$(GUI).desktop \
+INSTALLED := $(BINDIR)/$(GUI) $(MANDIR)/man1/$(APP).1 $(MANDIR)/man1/$(GUI).1 $(DATADIR)/applications/$(GUI).desktop \
 	$(foreach i,$(ICONS),$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(GUI).png)
 
 WIN_TARGET     := x86_64-pc-windows-msvc
@@ -86,15 +86,17 @@ install-tui:
 	@test -x $(TUI_BIN) || { echo "Run 'make linux-tui' as your user first."; exit 1; }
 	@$(MAKE) --no-print-directory -q tui || { echo "Run 'make linux-tui' as your user to rebuild."; exit 1; }
 	install -Dm755 $(TUI_BIN) $(DESTDIR)$(BINDIR)/$(APP)-tui
+	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(APP)-tui.1
 
 uninstall-tui:
-	rm -f $(DESTDIR)$(BINDIR)/$(APP)-tui
+	rm -f $(DESTDIR)$(BINDIR)/$(APP)-tui $(DESTDIR)$(MANDIR)/man1/$(APP)-tui.1
 
 install:
 	@test -x $(BIN) || { echo "No build found. Run 'make linux-gui' as your user first, then 'sudo make install'."; exit 1; }
 	@$(MAKE) --no-print-directory -q build || { echo "The build is out of date. Run 'make linux-gui' as your user first, then 'sudo make install'."; exit 1; }
 	install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/$(GUI)
 	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(APP).1
+	install -Dm644 $(MANPAGE) $(DESTDIR)$(MANDIR)/man1/$(GUI).1
 	install -Dm644 $(DESKTOP) $(DESTDIR)$(DATADIR)/applications/$(GUI).desktop
 	$(foreach i,$(ICONS),install -Dm644 $(TAURI)/icons/$(lastword $(subst :, ,$(i))) \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/$(firstword $(subst :, ,$(i)))/apps/$(GUI).png;)

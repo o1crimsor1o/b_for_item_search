@@ -1,4 +1,10 @@
-//! Formatting for both clients. File selection and writing stay with each client.
+//! CSV, JSON, and TXT export encoding shared by both clients.
+//!
+//! File selection and writing stay with each client. Every format exports
+//! the given matches in order, with per-character quantities for the
+//! characters the [`Query`] covers and only the columns of its location.
+//! CSV and TXT use CRLF line endings; JSON ends with a single newline.
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -7,15 +13,20 @@ use super::{
     view::{type_index, Query, CATEGORIES},
 };
 
+/// A supported export file format, named in lowercase over IPC.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ExportFormat {
+    /// Comma-separated values with spreadsheet formula injection neutralized.
     Csv,
+    /// Pretty-printed JSON with one object per item.
     Json,
+    /// Human-readable text grouped under category headings.
     Txt,
 }
 
 impl ExportFormat {
+    /// Returns the file extension, without the dot.
     pub fn extension(self) -> &'static str {
         match self {
             Self::Csv => "csv",
@@ -26,6 +37,20 @@ impl ExportFormat {
 }
 
 impl Query {
+    /// Encodes `matches`, a list of `(category, item_index)` pairs, in
+    /// `format`.
+    ///
+    /// Totals use [`Query::total`]; per-character columns show raw inventory
+    /// and stash counts for the query's location.
+    ///
+    /// # Errors
+    ///
+    /// Returns the serializer's message if JSON encoding fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a match holds an index outside `data.items` or
+    /// [`CATEGORIES`]; callers pass matches produced from the same `data`.
     pub fn export(
         &self,
         data: &Comparison,
@@ -108,6 +133,12 @@ impl Query {
         Ok(output)
     }
 
+    /// Encodes the TXT format: a summary line, then each category heading
+    /// followed by its items, effects, and per-character counts.
+    ///
+    /// # Panics
+    ///
+    /// Panics on out-of-range indices, as [`Query::export`] does.
     fn export_text(&self, data: &Comparison, matches: &[(usize, usize)], names: &[&str]) -> String {
         let mut lines = vec![format!(
             "B for Brahmin Item Search · {} · {} {}",
@@ -166,6 +197,7 @@ impl Query {
     }
 }
 
+/// Replaces control characters with spaces so dump text cannot break TXT lines.
 fn text_line(value: &str) -> String {
     value
         .chars()
@@ -173,6 +205,11 @@ fn text_line(value: &str) -> String {
         .collect()
 }
 
+/// Quotes `value` as a CSV cell.
+///
+/// Prefixes `'` when the value, after leading whitespace and control
+/// characters, starts with `=`, `+`, `@`, or `-`, or when it starts with a
+/// tab or line break, so spreadsheets do not evaluate dump text as a formula.
 fn csv_cell(value: &str) -> String {
     let trimmed = value.trim_start_matches(|ch: char| ch.is_whitespace() || ch.is_control());
     let prefix =

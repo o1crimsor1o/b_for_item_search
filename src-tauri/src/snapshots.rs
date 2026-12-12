@@ -1,4 +1,15 @@
 //! Management of app-imported snapshots. Manually copied dumps are read-only.
+//!
+//! A snapshot is a dump the app wrote into the dumps folder, carrying version
+//! 1 import metadata with a record UUID. This module removes single
+//! snapshots after re-verifying their identity, writes `.bfisbackup`
+//! archives, and restores them into a fresh folder.
+//!
+//! A backup archive is a header line, one compact JSON snapshot per CRLF
+//! record, and an end line, capped at 128 MiB in total. Restore stages every
+//! record in a temporary folder and only publishes it by rename once all of
+//! them validate.
+
 use std::collections::HashSet;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -9,17 +20,28 @@ use serde_json::Value;
 use crate::import::{self, IMPORT_METADATA};
 use crate::inventory::{self, Limits};
 
+/// Result whose error is a user-facing message.
 type Result<T> = std::result::Result<T, String>;
+/// First line of every backup archive; also identifies the format version.
 const BACKUP_HEADER: &[u8] = b"B for Item Search snapshot backup v1\r\n";
+/// Final line of a complete backup archive.
 const BACKUP_END: &[u8] = b"End of snapshots\r\n";
+/// Largest backup archive written or read (128 MiB).
 const MAX_BACKUP_BYTES: u64 = 128 * 1024 * 1024;
 
+/// Returns the canonical UUID string from import metadata's `id`, if valid.
 pub fn record_id(metadata: &Value) -> Option<String> {
     uuid::Uuid::parse_str(metadata["id"].as_str()?)
         .ok()
         .map(|id| id.to_string())
 }
 
+/// Writes `value` as one CRLF-terminated JSON record to a new temporary
+/// file in `parent` and flushes it to disk, ready to be persisted atomically.
+///
+/// # Errors
+///
+/// Returns a message when the file cannot be created, written, or synced.
 pub fn stage_json(parent: &Path, value: &Value) -> Result<tempfile::NamedTempFile> {
     let mut file = tempfile::NamedTempFile::new_in(parent).map_err(io_error)?;
     write_record(&mut file, value)?;
@@ -27,15 +49,28 @@ pub fn stage_json(parent: &Path, value: &Value) -> Result<tempfile::NamedTempFil
     Ok(file)
 }
 
+/// Writes `value` as compact JSON followed by CRLF.
+///
+/// # Errors
+///
+/// Returns a message when serialization or the write fails.
 fn write_record(file: &mut impl Write, value: &Value) -> Result<()> {
     serde_json::to_writer(&mut *file, value).map_err(io_error)?;
     file.write_all(b"\r\n").map_err(io_error)
 }
 
+/// Converts any displayable error into this module's message type.
 fn io_error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
+/// Returns the canonical path of `folder` after checking it is a real
+/// directory rather than a link.
+///
+/// # Errors
+///
+/// Returns a message when the folder is missing, is a link, or cannot be
+/// canonicalized.
 fn checked_folder(folder: &Path) -> Result<PathBuf> {
     if !import::directory(&fs::symlink_metadata(folder).map_err(io_error)?) {
         return Err("Choose a regular folder without a symlink.".into());
@@ -43,8 +78,19 @@ fn checked_folder(folder: &Path) -> Result<PathBuf> {
     folder.canonicalize().map_err(io_error)
 }
 
-// The filename is checked against the parsed content before managing a file.
-// Import can retain the original case of the filename after an approved rename.
+/// Reads and validates the app-imported snapshot at `path`.
+///
+/// Returns `(document, record_id, character_name, fingerprint)`. The filename
+/// must match the sanitized character name case-insensitively, because import
+/// can keep the original case after an approved rename. The file's
+/// fingerprint is checked again after reading so a concurrent change is
+/// detected.
+///
+/// # Errors
+///
+/// Returns a message when the file cannot be opened safely, exceeds the
+/// folder-scan size limit ([`Limits::max_file_bytes`]), is not a valid app-imported snapshot, has a mismatched name,
+/// or changed while being read.
 fn read_snapshot(path: &Path) -> Result<(Value, String, String, Value)> {
     let file = import::open_regular(path)?;
     let stamp = import::fingerprint(&file.metadata().map_err(io_error)?);
@@ -70,6 +116,12 @@ fn read_snapshot(path: &Path) -> Result<(Value, String, String, Value)> {
     Ok((value, id, name, stamp))
 }
 
+/// Returns the `(record_id, character_name)` of an app-imported snapshot.
+///
+/// # Errors
+///
+/// Returns a message when the import metadata is not version 1 with a valid
+/// UUID, or the dump fails import validation.
 fn identity(value: &Value) -> Result<(String, String)> {
     let metadata = &value[IMPORT_METADATA];
     let id = record_id(metadata)
@@ -79,6 +131,11 @@ fn identity(value: &Value) -> Result<(String, String)> {
     Ok((id, name))
 }
 
+/// Confirms `path` is still a regular file with fingerprint `stamp`.
+///
+/// # Errors
+///
+/// Returns a "Snapshot changed" message when it is not.
 fn check_stamp(path: &Path, stamp: &Value) -> Result<()> {
     let metadata = fs::symlink_metadata(path).map_err(io_error)?;
     if !import::regular(&metadata) || import::fingerprint(&metadata) != *stamp {
@@ -87,6 +144,18 @@ fn check_stamp(path: &Path, stamp: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Deletes the snapshot with record `id` from `folder`.
+///
+/// The snapshot must still have the import time the user saw
+/// (`updated_unix_ms`), exactly one file must carry the ID, and neither any
+/// of `protected_sources` nor the snapshot's own recorded source may resolve
+/// to the file, so an extractor's output is never deleted.
+///
+/// # Errors
+///
+/// Returns a message when the folder is unusable, the snapshot is missing,
+/// duplicated, changed, or protected, the file is no longer a valid
+/// app-imported snapshot with a matching filename, or the deletion fails.
 pub fn remove(
     folder: &Path,
     id: &str,
@@ -126,6 +195,18 @@ pub fn remove(
     fs::remove_file(path).map_err(io_error)
 }
 
+/// Writes every app-imported snapshot in `folder` to a new archive at
+/// `destination` and returns how many were saved.
+///
+/// Refuses to write a partial backup: any file the folder scan skipped
+/// aborts the backup. The archive is written to a temporary file and
+/// persisted without overwriting an existing file.
+///
+/// # Errors
+///
+/// Returns a message when the folder is unusable, a file was skipped, a
+/// snapshot is invalid or duplicated, the archive would exceed 128 MiB,
+/// there is nothing to back up, or `destination` already exists.
 pub fn backup(folder: &Path, destination: &Path) -> Result<usize> {
     let folder = checked_folder(folder)?;
     let limits = Limits::default();
@@ -178,6 +259,19 @@ pub fn backup(folder: &Path, destination: &Path) -> Result<usize> {
     Ok(ids.len())
 }
 
+/// Restores the archive at `backup` into a new `Restored snapshots <uuid>`
+/// folder under `parent` and returns its path.
+///
+/// Each restored snapshot is marked `restored` so its source path and
+/// fingerprint, which may come from another machine, never cause a refresh
+/// to be skipped. Nothing is published unless every record validates.
+///
+/// # Errors
+///
+/// Returns a message when `parent` is unusable, the archive cannot be opened
+/// as a regular file, is not a backup, is truncated, exceeds the size or
+/// file-count limits, holds no snapshots, or holds invalid or duplicate
+/// records.
 pub fn restore(backup: &Path, parent: &Path) -> Result<PathBuf> {
     let parent = checked_folder(parent)?;
     let file = import::open_regular(backup)?;
@@ -233,10 +327,13 @@ pub fn restore(backup: &Path, parent: &Path) -> Result<PathBuf> {
     Ok(destination)
 }
 
+/// Unit tests for snapshot removal, backup, and restore.
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Guards the round trip of IDs and timestamps, refusal of partial or
+    /// existing backups, removal protection, and rejection of truncated archives.
     #[test]
     fn backup_and_restore_keep_ids_and_removal_only_touches_the_selected_snapshot() {
         let root = tempfile::tempdir().unwrap();

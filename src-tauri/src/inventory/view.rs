@@ -1,3 +1,9 @@
+//! Search, filtering, grouping, and sorting shared by the GUI and the TUI.
+//!
+//! A [`Query`] turns a [`Comparison`] into category [`Group`]s of item
+//! indices. Both clients call the same code, so the rows they show and the
+//! rows they export always agree.
+
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -7,6 +13,11 @@ use serde::{Deserialize, Serialize};
 use crate::inventory::model::{Comparison, Holding, ItemRow};
 use crate::inventory::types::ItemType;
 
+/// Display categories in their fixed order, as `(key, label)`.
+///
+/// Group and `hidden` indices refer to positions in this slice. Bobbleheads
+/// and Magazines have no [`ItemType`] of their own; `category` assigns them
+/// by name.
 pub const CATEGORIES: &[(&str, &str)] = &[
     ("WEAPON", "Weapon"),
     ("ARMOR", "Armor"),
@@ -24,28 +35,40 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("OTHER", "Other"),
 ];
 
+/// Matches an exact star filter in a lowercase query: `stars: 3`, `3 stars`,
+/// `3-star`, or `3★`, for one to five stars.
 static STARS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\bstars?:\s*([1-5])\b|\b([1-5])(?:\s*[-–]\s*|\s+)stars?\b|\b([1-5])\s*★").unwrap()
 });
+/// Matches conversational filler around a star query, such as a leading
+/// `show me all the` or a trailing `i have?`, so `show me all 3 star weapons`
+/// searches for `weapons`.
 static SEARCH_FILLER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:show me(?:\s+|$))?(?:all(?:\s+the)?(?:\s+|$))?|\s+i have[?.!]*$").unwrap()
 });
+/// Matches bobblehead names, with or without the `Vault-Tec` prefix.
 static BOBBLEHEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:vault[- ]tec\s+)?bobblehead\s*:").unwrap());
+/// Matches the names of recognized magazine series.
 static MAGAZINE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(astoundingly awesome tales|backwoodsman|grognak the barbarian|guns and bullets|live & love|scouts[’'] life|tales from the west virginia hills|tesla science|tumblers today|u\.s\. covert operations manual|unstoppables)\b").unwrap()
 });
 
+/// Which storage location quantities are counted from.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Location {
+    /// Carried and stashed quantities combined.
     #[default]
     Both,
+    /// Carried quantities only.
     Inventory,
+    /// Stashed quantities only.
     Stash,
 }
 
 impl Location {
+    /// Returns the lowercase name shown in the UI and used in saved views.
     pub fn label(self) -> &'static str {
         match self {
             Self::Both => "both",
@@ -54,6 +77,7 @@ impl Location {
         }
     }
 
+    /// Returns the next location in the cycle Both → Inventory → Stash.
     pub fn next(self) -> Self {
         match self {
             Self::Both => Self::Inventory,
@@ -62,6 +86,7 @@ impl Location {
         }
     }
 
+    /// Returns the quantity of `holding` in this location; `Both` saturates.
     pub fn count(self, holding: Holding) -> u64 {
         match self {
             Self::Both => holding.inventory.saturating_add(holding.stash),
@@ -70,6 +95,7 @@ impl Location {
         }
     }
 
+    /// Returns the export column keys for this location.
     pub(super) fn locations(self) -> &'static [&'static str] {
         match self {
             Self::Both => &["inventory", "stash"],
@@ -79,17 +105,25 @@ impl Location {
     }
 }
 
+/// Item order within each category.
 #[derive(Default, Clone, Copy, Serialize, Deserialize)]
 pub enum Sort {
+    /// Name, A to Z.
     #[default]
     Name,
+    /// Name, Z to A.
     ReverseName,
+    /// Filtered quantity, highest first, then name.
     Quantity,
+    /// Filtered quantity, lowest first, then name.
     ReverseQuantity,
+    /// Quantity held by [`Query::sort_character`], highest first, then name.
+    /// Without a sort character this is name order.
     Character,
 }
 
 impl Sort {
+    /// Returns the label shown in the UI.
     pub fn label(self) -> &'static str {
         match self {
             Self::Name => "name A–Z",
@@ -100,6 +134,7 @@ impl Sort {
         }
     }
 
+    /// Returns the next sort order in the UI's cycle.
     pub fn next(self) -> Self {
         match self {
             Self::Name => Self::ReverseName,
@@ -111,25 +146,44 @@ impl Sort {
     }
 }
 
+/// Everything that decides which items are shown and in what order.
+///
+/// Sent by the GUI with every view and export request and persisted by the
+/// TUI; missing fields fall back to their defaults.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Query {
+    /// Free-text search over names and legendary effects, with optional star filter.
     pub query: String,
+    /// Restricts quantities to one character; `None` counts every character.
     pub character: Option<String>,
+    /// [`CATEGORIES`] indices excluded from the results.
     pub hidden: BTreeSet<usize>,
+    /// Storage location quantities are counted from.
     pub location: Location,
+    /// Keeps only items that at least two characters hold in the location.
     pub shared: bool,
+    /// Keeps only legendary items.
     pub legendary: bool,
+    /// Order of items within each category.
     pub sort: Sort,
+    /// Character whose quantity drives [`Sort::Character`].
     pub sort_character: Option<String>,
 }
 
+/// A parsed [`Query::query`].
 struct Search {
+    /// Lowercase substring to find, with any star filter and filler removed.
     text: String,
+    /// Exact star count to require, if the query named one.
     stars: Option<u64>,
 }
 
 impl Search {
+    /// Lowercases and trims `query`, then extracts the first star filter.
+    ///
+    /// Filler words are only stripped when a star filter is present, so a
+    /// plain search for `all` still matches literally.
     fn parse(query: &str) -> Self {
         let text = query.trim().to_lowercase();
         let Some(captures) = STARS.captures(&text) else {
@@ -149,6 +203,8 @@ impl Search {
         Self { text, stars }
     }
 
+    /// Returns whether `row` has the required stars and its name or any
+    /// effect contains the search text. An empty text matches everything.
     fn matches(&self, row: &ItemRow) -> bool {
         self.stars.is_none_or(|stars| row.stars == Some(stars))
             && (self.text.is_empty()
@@ -158,6 +214,8 @@ impl Search {
     }
 }
 
+/// Returns the [`CATEGORIES`] index for an item type, ignoring the
+/// name-based Bobbleheads and Magazines categories.
 pub fn type_index(kind: ItemType) -> usize {
     match kind {
         ItemType::Weapon => 0,
@@ -175,6 +233,10 @@ pub fn type_index(kind: ItemType) -> usize {
     }
 }
 
+/// Returns the [`CATEGORIES`] index for `row`.
+///
+/// Aid, notes, misc, and uncategorized items whose names match
+/// [`BOBBLEHEAD`] or [`MAGAZINE`] move to those categories.
 fn category(row: &ItemRow) -> usize {
     if matches!(
         row.item_type,
@@ -191,13 +253,18 @@ fn category(row: &ItemRow) -> usize {
     type_index(row.item_type)
 }
 
+/// The matching items of one category, in display order.
 pub struct Group {
+    /// [`CATEGORIES`] index.
     pub category: usize,
+    /// Saturating sum of [`Query::total`] over the items.
     pub quantity: u64,
+    /// Indices into [`Comparison::items`].
     pub items: Vec<usize>,
 }
 
 impl Query {
+    /// Returns the names of the characters the query covers, in data order.
     pub fn names<'a>(&self, data: &'a Comparison) -> Vec<&'a str> {
         data.characters
             .iter()
@@ -210,11 +277,14 @@ impl Query {
             .collect()
     }
 
+    /// Returns how many of `row` the character `name` holds in the query's location.
     pub fn holding(&self, row: &ItemRow, name: &str) -> u64 {
         self.location
             .count(row.holdings.get(name).copied().unwrap_or_default())
     }
 
+    /// Returns the quantity of `row` under the query's character and
+    /// location filters, saturating.
     pub fn total(&self, row: &ItemRow) -> u64 {
         if let Some(name) = &self.character {
             self.holding(row, name)
@@ -227,6 +297,11 @@ impl Query {
         }
     }
 
+    /// Applies the query to `data` and returns the non-empty groups in
+    /// [`CATEGORIES`] order.
+    ///
+    /// An item is kept when it passes the legendary, search, and shared
+    /// filters, has a nonzero filtered total, and its category is not hidden.
     pub fn groups(&self, data: &Comparison) -> Vec<Group> {
         let query = Search::parse(&self.query);
         let mut groups = vec![Vec::new(); CATEGORIES.len()];
@@ -292,12 +367,14 @@ impl Query {
     }
 }
 
+/// Unit tests for the shared query rules.
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::inventory::export::ExportFormat;
     use serde_json::{json, Value};
 
+    /// Guards that filtering, grouping, and every export format agree.
     #[test]
     fn filters_and_exports_the_same_items_in_all_formats() {
         let mut row = ItemRow {

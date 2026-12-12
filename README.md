@@ -43,7 +43,7 @@ Press **F1** for help or run `man b-for-item-search` on Linux for the full list 
 | To… | Do this |
 |---|---|
 | Find a specific roll | Search item names and legendary effects. Try `3 star explosive` or `stars:3`. Different rolls stay on separate rows. |
-| Compare holdings | Switch among **Both**, **Inventory**, and **Stash**. Use **Held by 2+ characters** to see shared items or filter to one character. |
+| Compare holdings | Switch among **Both**, **Inventory**, and **Stash**. Use **Held by 2+ characters** to see shared items, **Legendary only** to hide everything else, or filter to one character. Sort by name, total quantity, or one character's quantity. |
 | Narrow the list | Use **Categories** to show or hide groups. Collapse groups independently of your filters. |
 | Export results | Choose **Filtered results** or tick item rows and choose **Selected rows**. Save as CSV, JSON, or TXT. |
 | Open a reference | Select an item name marked **Wiki ↗** to open its verified Fallout Wiki page in your browser. |
@@ -55,9 +55,9 @@ Press **F1** for help or run `man b-for-item-search` on Linux for the full list 
 | Action | Desktop | Terminal |
 |---|---|---|
 | Help | <kbd>F1</kbd> | <kbd>F1</kbd> or <kbd>?</kbd> |
-| Choose snapshots folder | <kbd>Ctrl+O</kbd> or **Choose folder** | <kbd>o</kbd> |
+| Choose snapshots folder | <kbd>Ctrl+O</kbd> or **Choose folder** | <kbd>o</kbd> or <kbd>Ctrl+O</kbd> |
 | Pick source / Steam preview | **Choose source file** / **Auto-detect** | <kbd>p</kbd> / <kbd>a</kbd> |
-| Import | <kbd>F5</kbd> | <kbd>F5</kbd> or <kbd>r</kbd> |
+| Import | <kbd>F5</kbd> or <kbd>Ctrl+R</kbd> | <kbd>F5</kbd> or <kbd>r</kbd> |
 | Search | <kbd>/</kbd> or <kbd>Ctrl+F</kbd> | <kbd>/</kbd> or <kbd>Ctrl+F</kbd> |
 | Switch views | **Inventory** / **Characters** tabs | <kbd>Tab</kbd> |
 | About | **About** | <kbd>F2</kbd> |
@@ -93,7 +93,7 @@ Each dump is a complete snapshot. Refresh skips unchanged data and replaces the 
 
 Imported snapshots take precedence over manually copied dumps for the same character. Among manually copied dumps, the newest file wins. Removing an imported copy can reveal an older manually copied dump.
 
-**Back up snapshots** writes the imported copies in the current scan to a new `.bfisbackup` file, up to 128 MiB. **Restore backup** opens a new folder under the location you choose and preserves record IDs and import times. Back up manually copied dumps by copying their files.
+**Back up snapshots** writes the imported copies in the current scan to a new `.bfisbackup` file, up to 128 MiB. It refuses to run, and names the files, if the scan skipped anything. **Restore backup** creates and opens a new folder under the location you choose and preserves record IDs and import times. Refresh always re-reads the source for a restored snapshot instead of trusting its saved file stamp, because that stamp may come from another computer. Back up manually copied dumps by copying their files.
 
 **About** shows the version, repository, build revision and target, compiler, libraries, webview runtime, and main-process resident memory. Copy build info, the diagnostic log, or system info. System info may include the detected game install path. The terminal can print the equivalent reports with `--about`, `--diagnostics`, and `--system-info`.
 
@@ -186,7 +186,7 @@ The Linux GUI needs WebKitGTK 4.1 and the GTK development libraries. For native 
 | `make linux-gui` / `make linux-tui` | One Linux executable |
 | `make win` | Both Windows NSIS installers |
 | `make win-gui` / `make win-tui` | One Windows NSIS installer |
-| `make lint test` | Formatting, Clippy, and shared backend and TUI tests |
+| `make lint test` | Formatting, Clippy with documentation lints, and shared backend and TUI tests |
 
 Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the Tauri release targets to verify the embedded frontend and content security policy. The frontend uses HTML, CSS, and JavaScript with no Node build step. Both clients use the same Rust search, category, quantity, sorting, and export rules.
 
@@ -202,7 +202,8 @@ Run the desktop in development with `cargo tauri dev` from `src-tauri`. Use the 
 - Refresh reads the selected extractor output and saves a CRLF snapshot in the chosen folder. Conflicting or empty replacements and snapshot removal ask for confirmation.
 - Folder scans consider the 100 newest eligible top-level `.ini` and `.json` files, up to 32 MiB each. Refresh imports cap the extractor file at 20 MiB.
 - Desktop paths are selected through native dialogs. The webview uses an explicit command allowlist and renders dump data as text. Release builds enforce a CSP.
-- Inventory and wiki link resolution work offline. Opening a verified wiki link hands it to the browser. The local diagnostic log omits paths, names, and item contents by default.
+- Inventory and wiki link resolution work offline. Opening a verified wiki link hands it to the browser. The local diagnostic log never records paths, character names, or item contents. Verbose import logging adds only which dump field failed validation.
+- Settings, item thumbnails, and the diagnostic log live in the app config folder: `%APPDATA%\io.github.o1crimsor1o.inventoryviewer` on Windows and `~/.config/io.github.o1crimsor1o.inventoryviewer` on Linux.
 
 ## Security check
 
@@ -210,7 +211,7 @@ Item Search keeps your settings and inventory copies on your computer. See the [
 
 ## Project links
 
-[Roadmap and release checks](plan.md) · [Developer guide](CLAUDE.md) · [Synthetic fixtures](tests/fixtures/README.md) · [Man page](docs/b-for-item-search.1) · [MIT license](LICENSE)
+[Roadmap and release checks](plan.md) · [Developer guide and documentation standard](CLAUDE.md#documentation-standard) · [Synthetic fixtures](tests/fixtures/README.md) · [Man page](docs/b-for-item-search.1) · [MIT license](LICENSE)
 
 Part of the [B for Brahmin](https://github.com/o1crimsor1o/b_for_brahmin) family of Fallout 76 tools. Unaffiliated with Bethesda.
 

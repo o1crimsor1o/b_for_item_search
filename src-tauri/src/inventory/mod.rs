@@ -1,6 +1,11 @@
 //! Reads a folder of Invent-O-Matic-Stash dumps and merges them into a single
 //! per-item, per-character comparison.
 //!
+//! Loading happens in two steps: [`read_dumps`] scans the folder under
+//! [`Limits`] and parses each file, and [`build_comparison`] keeps one
+//! snapshot per character (app-imported first, then newest) and groups items
+//! into [`ItemRow`]s.
+//!
 //! This module has no Tauri dependency so it can be tested in isolation.
 
 pub mod export;
@@ -17,12 +22,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use model::{CharacterInventory, CharacterSummary, Comparison, Dump, Holding, ItemRow, RawItem};
 use types::ItemType;
 
+/// Name shown for items whose dump name is blank.
 const UNNAMED_ITEM: &str = "(unnamed item)";
+/// Name shown for characters whose dump name is blank.
 const UNNAMED_CHARACTER: &str = "(unnamed character)";
 
+/// Resource caps applied while scanning a dump folder.
+///
+/// The default allows 100 files of up to 32 MiB each.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
+    /// Largest dump file read, in bytes; larger files are skipped with a warning.
     pub max_file_bytes: u64,
+    /// Most dump files read; only the most recently modified are kept.
     pub max_files: usize,
 }
 
@@ -35,13 +47,22 @@ impl Default for Limits {
     }
 }
 
+/// A successfully parsed dump and the file it came from.
 #[derive(Debug)]
 pub struct LoadedDump {
+    /// File name inside the scanned folder.
     pub file_name: String,
+    /// File modification time, when the platform reports one.
     pub modified: Option<SystemTime>,
+    /// Parsed contents.
     pub dump: Dump,
 }
 
+/// Scans `dir` and builds its comparison, with scan warnings listed before
+/// comparison warnings.
+///
+/// # Errors
+///
 /// Fails only if `dir` itself cannot be listed; per-file problems become warnings.
 pub fn load_folder(dir: &Path, limits: &Limits) -> io::Result<Comparison> {
     let (dumps, mut warnings) = read_dumps(dir, limits)?;
@@ -51,17 +72,34 @@ pub fn load_folder(dir: &Path, limits: &Limits) -> io::Result<Comparison> {
     Ok(comparison)
 }
 
+/// A dump file that passed the metadata checks and awaits reading.
 struct Candidate {
+    /// Full path of the file.
     path: std::path::PathBuf,
+    /// File name used in warnings and summaries.
     file_name: String,
+    /// Modification time used to rank candidates.
     modified: Option<SystemTime>,
 }
 
 /// The mod writes JSON into `.ini` files (e.g. `itemsmod.ini`).
 const DUMP_EXTENSIONS: &[&str] = &["json", "ini"];
 
+/// Reads and parses every dump file directly inside `dir`.
+///
+/// Returns the parsed dumps and warnings: one for each dump file that could
+/// not be used, plus one when the file-count cap drops files. Entries that
+/// are neither files nor links, such as folders, are ignored silently.
+/// Matching uses the extension case-insensitively. Files are ranked newest
+/// first (ties by name) before the [`Limits::max_files`] cut.
+///
 /// Considers only regular dump files directly inside `dir`. Symlinks are
 /// skipped so a dump folder cannot be used to pull in files from elsewhere.
+///
+/// # Errors
+///
+/// Fails only if `dir` itself cannot be listed; per-file problems become
+/// warnings.
 pub fn read_dumps(dir: &Path, limits: &Limits) -> io::Result<(Vec<LoadedDump>, Vec<String>)> {
     let mut warnings = Vec::new();
     let mut candidates = Vec::new();
@@ -151,6 +189,7 @@ pub fn read_dumps(dir: &Path, limits: &Limits) -> io::Result<(Vec<LoadedDump>, V
     Ok((dumps, warnings))
 }
 
+/// Formats the warning for a file over [`Limits::max_file_bytes`].
 fn too_large(file_name: &str, limits: &Limits) -> String {
     format!(
         "{file_name}: skipped, larger than {} MB",
@@ -158,8 +197,17 @@ fn too_large(file_name: &str, limits: &Limits) -> String {
     )
 }
 
+/// Reads `path` if it is still a regular file of at most `max_bytes`.
+///
+/// Returns `Ok(None)` when the file is over the cap.
+///
 /// Re-checks the opened handle and caps the read, because the file can change
 /// between the directory scan and the open.
+///
+/// # Errors
+///
+/// Fails when the file cannot be opened safely, is no longer a regular file,
+/// or cannot be read.
 fn read_capped(path: &Path, max_bytes: u64) -> io::Result<Option<Vec<u8>>> {
     let file = crate::import::open_regular(path).map_err(io::Error::other)?;
     let metadata = file.metadata()?;
@@ -180,10 +228,14 @@ fn read_capped(path: &Path, max_bytes: u64) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(bytes))
 }
 
+/// Identity that decides which raw items merge into one [`ItemRow`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct ItemKey {
+    /// Display name after star-marker removal.
     name: String,
+    /// Item category.
     item_type: ItemType,
+    /// Roll details for legendary items; `None` for ordinary items.
     legendary: Option<LegendaryKey>,
 }
 
@@ -191,19 +243,29 @@ struct ItemKey {
 /// they are kept on separate rows.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct LegendaryKey {
+    /// Star count, when known.
     stars: Option<u64>,
+    /// Item level, when known and nonzero.
     item_level: Option<u64>,
+    /// Legendary effect lines.
     effects: Vec<String>,
 }
 
+/// Where a raw item was found.
 #[derive(Clone, Copy)]
 enum Location {
+    /// Carried by the character.
     Inventory,
+    /// Stored in the stash box.
     Stash,
 }
 
-/// When a character appears in several dumps, the most recently modified dump
-/// wins (ties broken by file name, so the result is deterministic).
+/// Merges parsed dumps into one comparison.
+///
+/// Characters are matched case-insensitively. When a character appears in
+/// several dumps, a snapshot with import metadata beats raw extractor output,
+/// then the most recently modified dump wins, with ties broken by file name
+/// so the result is deterministic.
 pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
     dumps.sort_by(|a, b| {
         a.dump
@@ -269,6 +331,8 @@ pub fn build_comparison(mut dumps: Vec<LoadedDump>) -> Comparison {
     }
 }
 
+/// Adds `item`'s count to the row for its [`ItemKey`] under `character` and
+/// `location`, creating the row on first sight. Counts saturate.
 fn add_item(
     rows: &mut BTreeMap<ItemKey, ItemRow>,
     character: &str,
@@ -317,7 +381,10 @@ fn add_item(
     row.total = row.total.saturating_add(count);
 }
 
-/// Legendary mods are named with one leading `¬` per star, e.g. `¬¬¬¬ Bully's`.
+/// Splits leading `¬` star markers from a trimmed item name.
+///
+/// Legendary mods are named with one leading `¬` per star, e.g. `¬¬¬¬ Bully's`,
+/// which returns `(4, "Bully's")`.
 fn split_star_markers(text: &str) -> (u64, &str) {
     let text = text.trim();
     let rest = text.trim_start_matches('¬');
@@ -325,11 +392,13 @@ fn split_star_markers(text: &str) -> (u64, &str) {
     (stars, rest.trim_start())
 }
 
+/// Converts `time` to Unix milliseconds; `None` before the epoch or on overflow.
 fn unix_ms(time: SystemTime) -> Option<u64> {
     time.duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|d| u64::try_from(d.as_millis()).ok())
 }
 
+/// Unit tests for scanning and merging dumps.
 #[cfg(test)]
 mod tests;

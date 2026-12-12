@@ -1,3 +1,10 @@
+//! Terminal drawing for the TUI.
+//!
+//! Every frame is drawn from [`App`] state alone. Dump text is untrusted, so
+//! everything shown passes through [`clean_text`] or [`oneline`] to strip
+//! control characters and bidirectional overrides that could rewrite the
+//! terminal or disguise text.
+
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -10,11 +17,17 @@ use crate::inventory::model::{Comparison, ItemRow};
 use crate::inventory::view::{Location, Query, CATEGORIES};
 
 // Brahmin family palette, from b_for_brahmin_bot/src/theme.py (see ui/style.css).
+/// Titles, highlights, and the selection background.
 const ACCENT: Color = Color::Rgb(0xF4, 0xA3, 0xBE);
+/// Text on the accent-colored selection.
 const INK: Color = Color::Rgb(0x2B, 0x0F, 0x1C);
+/// Secondary text such as the key hints.
 const DIM: Color = Color::Rgb(0xBD, 0xA3, 0xAD);
+/// Panel outlines.
 const BOX: Color = Color::Rgb(0x9A, 0x5C, 0x72);
+/// Window background.
 const BACKGROUND: Color = Color::Rgb(0x19, 0x12, 0x16);
+/// Primary text.
 const TEXT: Color = Color::Rgb(0xF7, 0xE8, 0xEC);
 
 /// A titled box with a visible outline and the title in the accent color.
@@ -24,22 +37,28 @@ fn panel<'a>() -> Block<'a> {
         .title_style(Style::default().fg(ACCENT).add_modifier(Modifier::BOLD))
 }
 
+/// Returns whether `ch` is safe to print: not a control character and not a
+/// bidirectional embedding, override, or isolate (U+202A–U+202E,
+/// U+2066–U+2069).
 fn safe_char(ch: char) -> bool {
     !ch.is_control() && !matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
+/// Replaces unsafe characters with spaces, keeping newlines.
 pub fn clean_text(text: &str) -> String {
     text.chars()
         .map(|ch| if safe_char(ch) || ch == '\n' { ch } else { ' ' })
         .collect()
 }
 
+/// Replaces unsafe characters, including newlines, with spaces.
 fn oneline(text: &str) -> String {
     text.chars()
         .map(|ch| if safe_char(ch) { ch } else { ' ' })
         .collect()
 }
 
+/// Style of the highlighted row.
 fn selected() -> Style {
     Style::default()
         .fg(INK)
@@ -47,6 +66,11 @@ fn selected() -> Style {
         .add_modifier(Modifier::BOLD)
 }
 
+/// Draws the whole window: header, current screen, status line, key hints,
+/// and any open modal.
+///
+/// Below 38 × 16 cells only a resize hint is drawn; the badge appears from
+/// 52 × 18.
 pub fn draw(frame: &mut Frame<'_>, app: &App) {
     let area = frame.area();
     frame.render_widget(
@@ -242,6 +266,11 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
     }
 }
 
+/// Returns the header lines: the folder and source labels, prefixed by the
+/// brahmin badge when `show_badge` is set.
+///
+/// The badge art is a grid of color letters; each pair of art rows becomes
+/// one terminal line using half-block characters.
 fn header_lines(folder: &str, source: &str, show_badge: bool) -> Vec<Line<'static>> {
     let labels = [oneline(folder), oneline(source)];
     if !show_badge {
@@ -280,6 +309,7 @@ fn header_lines(folder: &str, source: &str, show_badge: bool) -> Vec<Line<'stati
         .collect()
 }
 
+/// Draws a titled list with `selection` highlighted and kept in view.
 fn menu(frame: &mut Frame<'_>, area: Rect, title: &str, labels: Vec<String>, selection: usize) {
     let height = usize::from(area.height.saturating_sub(2)).max(1);
     let start = selection.saturating_sub(height - 1);
@@ -301,6 +331,7 @@ fn menu(frame: &mut Frame<'_>, area: Rect, title: &str, labels: Vec<String>, sel
     frame.render_widget(Paragraph::new(lines).block(panel().title(title)), area);
 }
 
+/// Draws the Characters tab: one row per character with its snapshot details.
 fn characters(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let Some(data) = &app.data else {
         menu(
@@ -375,6 +406,9 @@ fn characters(frame: &mut Frame<'_>, area: Rect, app: &App) {
     frame.render_widget(table, area);
 }
 
+/// Draws the Inventory tab: the grouped table, scrolled to keep the
+/// selection visible, with as many character columns as fit from
+/// `column_offset`, plus a one-line summary of the highlighted item.
 fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let (Some(data), Some(rows)) = (&app.data, &app.rows) else {
         menu(
@@ -497,6 +531,10 @@ fn inventory(frame: &mut Frame<'_>, area: Rect, app: &App) {
     );
 }
 
+/// Returns a multi-line description of `item` under `view`: name, stars,
+/// level, total, effects, and per-character quantities.
+///
+/// The result contains raw dump text; callers sanitize it before display.
 pub fn item_details(view: &Query, data: &Comparison, item: &ItemRow) -> String {
     let mut header = item.name.clone();
     if let Some(stars) = item.stars {
@@ -526,8 +564,10 @@ pub fn item_details(view: &Query, data: &Comparison, item: &ItemRow) -> String {
     lines.join("\n")
 }
 
+/// Unit tests for display sanitizing.
 #[cfg(test)]
 mod tests {
+    /// Guards removal of escape sequences and bidirectional overrides.
     #[test]
     fn strips_terminal_controls_from_untrusted_display() {
         assert_eq!(

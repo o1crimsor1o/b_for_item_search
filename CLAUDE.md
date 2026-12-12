@@ -25,7 +25,7 @@ make linux-gui          # individual Linux GUI build
 make linux-tui          # individual Linux TUI build
 make win-gui            # individual Windows GUI installer
 make win-tui            # individual Windows TUI installer
-make lint test          # formatting, Clippy, and GUI/TUI-enabled unit tests
+make lint test          # formatting, Clippy (including documentation lints), and GUI/TUI-enabled unit tests
 ```
 
 `packaging/arch/PKGBUILD` (`b-for-item-search-git`) clones `main` over `git+ssh` (the repo is private) and runs:
@@ -114,7 +114,7 @@ the release after merge.
 
 ## Security model (keep it intact)
 
-- **Write boundary.** The app stores its own preferences and writes character snapshots inside the selected dumps folder. It prompts before conflicting or empty replacements and snapshot removal. Restore publishes into a fresh subfolder of the selected destination. Extractor output is read-only. Filtered CSV and JSON exports are written only to a destination chosen in a native save dialog.
+- **Write boundary.** The app stores its own preferences, item thumbnails, lock files and diagnostic log in its config folder, and writes character snapshots inside the selected dumps folder. It prompts before conflicting or empty replacements and snapshot removal. Restore publishes into a fresh subfolder of the selected destination. Extractor output is read-only. CSV, JSON and TXT exports, of filtered or selected rows, are written only to a destination chosen in a native save dialog (GUI) or to a new file path the user types (TUI). The TUI never overwrites an existing file.
 
 - **Adding a command** means updating `COMMANDS` in `build.rs` and `capabilities/main.json` (an `allow-<kebab-name>` entry). The app manifest makes app commands deny-by-default.
 - **No path from the webview.** The UI must never send a path; the folder is chosen through the Rust-side dialog. Plugin permissions (dialog, fs, etc.) are not granted to the webview.
@@ -136,6 +136,24 @@ with a running portal and a file chooser backend. Windows continues to use nativ
 Work on `development`. Changes reach `main` only through PRs.
 
 Run fmt, Clippy, tests, builds, and smoke checks locally. The private repo uses a local release workflow without paid CI services.
+
+### Documentation standard
+
+All code is fully documented:
+- Every Rust file opens with `//!` docs that say what it is responsible for.
+- Every item, public or private, has `///` docs. This includes fields, enum variants, constants and tests.
+- Functions returning `Result` document `# Errors`, and functions that can panic document `# Panics`.
+- Every function and top-level state value in `ui/app.js` has JSDoc. The file opens with an `@file` overview.
+- Inline comments explain *why*, never *what*.
+
+`[lints]` in `src-tauri/Cargo.toml` enforces the Rust side: `missing_docs`, `clippy::missing_docs_in_private_items`, `clippy::missing_errors_doc` and `clippy::missing_panics_doc`. `make lint` fails on any gap. The webview has no Node toolchain, so JSDoc coverage is checked by review. Check intra-doc links in each feature set with:
+
+```bash
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features tui --document-private-items
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features --features tui --document-private-items
+```
+
+Public items must not link to private ones. Name private items in plain code spans instead. When you change behaviour, update its docs in the same edit.
 
 The shared SVG templates in `ui/index.html` adapt `ui/brand/refresh-brahmin.svg` and
 `ui/brand/resting-brahmin.svg`. CSS drives the header walk, the two-brahmin About scene, resting poses,

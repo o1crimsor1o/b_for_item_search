@@ -1,5 +1,16 @@
+//! Cargo build script.
+//!
+//! Embeds build metadata (library versions from `Cargo.lock`, Git revision,
+//! target, profile, and compiler version) as `BUILD_*` environment variables
+//! that the About dialog reports, and, for the desktop feature, runs
+//! `tauri-build` with an explicit app-command manifest.
+
 use std::{env, fs, process::Command};
 
+/// Every IPC command the webview may invoke.
+///
+/// Must match `tauri::generate_handler!` in `src/lib.rs`, and each entry needs
+/// an `allow-<kebab-name>` permission in `capabilities/main.json`.
 #[cfg(feature = "desktop")]
 const COMMANDS: &[&str] = &[
     "current_folder",
@@ -22,6 +33,11 @@ const COMMANDS: &[&str] = &[
     "preview_source",
 ];
 
+/// Runs `program` with `args` and returns its trimmed standard output.
+///
+/// Returns `None` when the program cannot be started or exits unsuccessfully,
+/// so missing tools such as `git` degrade to "unavailable" instead of failing
+/// the build.
 fn output(program: &str, args: &[&str]) -> Option<String> {
     let output = Command::new(program).args(args).output().ok()?;
     output
@@ -30,6 +46,16 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
+/// Emits the `BUILD_LIBRARIES`, `BUILD_REVISION`, `BUILD_TARGET`,
+/// `BUILD_PROFILE`, and `BUILD_RUSTC` compile-time variables.
+///
+/// Also registers `Cargo.lock` and the current Git `HEAD` and branch ref as
+/// rerun triggers so the embedded revision follows new commits.
+///
+/// # Panics
+///
+/// Panics when `Cargo.lock` cannot be read or Cargo omits `TARGET` or
+/// `PROFILE`, both of which indicate a broken build environment.
 fn build_info() {
     println!("cargo:rerun-if-changed=Cargo.lock");
     let lock = fs::read_to_string("Cargo.lock").expect("read Cargo.lock");
@@ -106,12 +132,18 @@ fn build_info() {
     );
 }
 
+/// Build-script entry point.
 fn main() {
     build_info();
     #[cfg(feature = "desktop")]
     desktop_manifest();
 }
 
+/// Runs `tauri-build` with an app manifest listing [`COMMANDS`].
+///
+/// # Panics
+///
+/// Panics when `tauri-build` fails, which aborts the build with its message.
 #[cfg(feature = "desktop")]
 fn desktop_manifest() {
     // Older Tauri CLIs set this even for Linux targets. The setting only affects

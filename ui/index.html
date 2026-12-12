@@ -262,10 +262,11 @@
           <dt>Search</dt><dd>Matches item names and legendary effects. Try <code>3 star tacos</code> or <code>stars:3</code> for exactly three stars.</dd>
           <dt>Both / Inventory / Stash</dt><dd>Chooses which counts are shown and totalled.</dd>
           <dt>Held by 2+ characters</dt><dd>Hides items only one character has.</dd>
+          <dt>Legendary only</dt><dd>Hides everything that is not legendary.</dd>
           <dt>Categories</dt><dd>Check several categories or choose Only beside one. Click a section heading to toggle it, or use Collapse all and Expand all.</dd>
           <dt>Export</dt><dd>Export filtered results or check item rows for selected export. CSV, JSON, and TXT save to a file you choose. The saved path appears below the controls.</dd>
-          <dt>Character and Sort</dt><dd>Filter to one character or sort each group by name or quantity.</dd>
-          <dt>Characters tab</dt><dd>See the save or import time and remove imported snapshots with confirmation. Back up imported snapshots or restore them into a new folder.</dd>
+          <dt>Character and Sort</dt><dd>Filter to one character, or sort each group by name, total quantity, or one character's quantity.</dd>
+          <dt>Characters tab</dt><dd>See the save or import time and remove imported snapshots with confirmation. Back up imported snapshots or restore them into a new folder. Backup stops and names the files if the folder scan skipped any.</dd>
           <dt>Item details</dt><dd>See an item’s holdings and effects, or attach a local PNG or JPEG thumbnail.</dd>
           <dt>Fallout Wiki</dt><dd>Item names marked <b>Wiki ↗</b> open a verified Fallout Wiki page in your browser.</dd>
           <dt>Legendaries</dt><dd>Each roll gets its own row, with stars, level and effects.</dd>
@@ -276,10 +277,10 @@
         <h3>Keys</h3>
         <dl class="keys">
           <dt><kbd>F1</kbd></dt><dd>Show this help</dd>
-          <dt><kbd>F5</kbd></dt><dd>Import and reload the inventory</dd>
+          <dt><kbd>F5</kbd> <kbd>Ctrl+R</kbd></dt><dd>Import and reload the inventory</dd>
           <dt><kbd>Ctrl+O</kbd></dt><dd>Choose the folder</dd>
           <dt><kbd>/</kbd> <kbd>Ctrl+F</kbd></dt><dd>Jump to search</dd>
-          <dt><kbd>Esc</kbd></dt><dd>Clear the search, or close this help</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Clear the search while typing in it, or close this help</dd>
         </dl>
       </section>
 
@@ -297,7 +298,7 @@
         <h3>Local files</h3>
         <p>Item Search reads dumps directly inside the folder you choose. Your inventory stays local. Exports are saved to the file you choose. On Refresh,
           it reads the selected or detected extractor output and saves a snapshot in the chosen folder. Conflicting
-          or empty replacements and snapshot removal require confirmation. Restore creates a new folder under the location you choose. The app remembers your folder and manual dump source in its settings file.</p>
+          or empty replacements and snapshot removal require confirmation. Restore creates a new folder under the location you choose. The app remembers your folder and manual dump source in its settings file. Item thumbnails and the diagnostic log are kept in the same folder. The log never records paths, character names, or item contents.</p>
         <ul>
           <li>Windows: <code>%APPDATA%\io.github.o1crimsor1o.inventoryviewer\settings.json</code></li>
           <li>Linux: <code>~/.config/io.github.o1crimsor1o.inventoryviewer/settings.json</code></li>
