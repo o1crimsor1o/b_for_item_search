@@ -35,7 +35,7 @@ The desktop WebView and terminal headers use GUI and half-block badge assets gen
 
 ## 1. Project status
 
-- v0.8.0 shipped the inventory-only refocus and rename at `56d5ca0`. v0.9.0 added exact-star search, category controls, filtered export, and visible dump source paths. v0.10.x added the walking header brahmin and the portal-based Linux dialogs. v0.11.0 added the terminal client, shared query and export rules, snapshot backup and restore, and About diagnostics.
+- v0.8.0 shipped the inventory-only refocus and rename at `ac8f193`. v0.9.0 added exact-star search, category controls, filtered export, and visible dump source paths. v0.10.x added the walking header brahmin and the portal-based Linux dialogs. v0.11.0 added the terminal client, shared query and export rules, snapshot backup and restore, and About diagnostics.
 - The tree includes Refresh-triggered import, Steam discovery and manual source selection, synthetic fixtures, grouped Inventory and Characters tabs, saved filters, verified wiki links from a bundled catalog, and the refresh and resting brahmin assets.
 - The application is **B for Brahmin Item Search**. The Windows installers keep the product name "B for Item Search" so existing installs upgrade in place. The desktop executable, Linux launcher, and launcher icon use `b-for-item-search-gui`. The terminal executable uses `b-for-item-search-tui`. Both clients share an instance lock per user profile. The Arch package is `b-for-item-search-git`.
 - The existing Tauri identifier and managed snapshot metadata key preserve access to existing settings and imported dumps. Brahmin artwork and references to the sibling B for Brahmin project remain part of the branding.
@@ -120,7 +120,7 @@ The working tree uses one shared Rust implementation for search, categories, qua
 ## 1c. Refocus: inventory-only app (rollback) — decided
 
 - **Decision (2026-11-29):** B for Item Search focuses on inventory viewing and dump import.
-- The Better Inventory, Improved Pipboy Stats, and Improved Workbench editors and their supporting code were removed in `59b8d17`. The unfinished Invent-O-Matic Pipboy editor is absent from the tree.
+- The Better Inventory, Improved Pipboy Stats, and Improved Workbench editors and their supporting code were removed in `e4b5e3b`. The unfinished Invent-O-Matic Pipboy editor is absent from the tree.
 - Existing mod configuration files and `*.bak-*` backups belong to the user and must be preserved.
 - The v0.8.0 changelog records the refocus and rename.
 

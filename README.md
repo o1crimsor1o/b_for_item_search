@@ -118,7 +118,7 @@ make aur
 sudo pacman -U dist/b-for-item-search-git-*.pkg.tar.zst
 ```
 
-To build `main` straight from GitHub instead, load a GitHub SSH key with access to the private repository and run `makepkg -si` in `packaging/arch`. Either way the package is `b-for-item-search-git`. Remove it with `sudo pacman -R b-for-item-search-git`.
+To build `main` straight from GitHub instead, run `makepkg -si` in `packaging/arch`. Either way the package is `b-for-item-search-git`. Remove it with `sudo pacman -R b-for-item-search-git`.
 
 ### Debian and Fedora
 
