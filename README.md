@@ -19,7 +19,7 @@ Compare inventory and stash side by side in a desktop window or a terminal.</p>
 
 ## Which Brahmin app do I need?
 
-Use **Item Search** to answer questions like “Which character has my spare armor?” Use [B for Brahmin Manager](https://github.com/o1crimsor1o/b_for_brahmin) to choose or arrange mods, or [Publisher and Pack Installer](https://github.com/o1crimsor1o/b_for_brahmin_downloader) to share or install a mod pack.
+Use **Item Search** to answer questions like “Which character has my spare armor?” Use [B for Brahmin Manager](https://github.com/o1crimsor1o/b_for_brahmin) to choose or arrange mods, [B for Bundle](https://github.com/o1crimsor1o/b_for_bundle) to pack loose-file mods into one BA2, or [Publisher and Pack Installer](https://github.com/o1crimsor1o/b_for_brahmin_downloader) to share or install a mod pack.
 
 ## Quick start
 
