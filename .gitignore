@@ -44,3 +44,8 @@ Desktop.ini
 
 # Package builds (make deb / rpm / aur)
 /dist/
+
+# Local editor and agent settings
+/.idea/
+/.vscode/
+/.claude/settings.local.json
